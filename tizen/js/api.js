@@ -99,6 +99,7 @@
             });
         },
         discover() { return request("/browse/discover"); },
+        continueWatching() { return request("/history?inProgress=1&limit=20"); },
         catalog(params) {
             const query = params ? "?" + new URLSearchParams(params).toString() : "";
             return request("/browse/catalog" + query);

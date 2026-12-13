@@ -300,6 +300,10 @@
         try {
             const data = await NakaApi.discover();
             renderDiscoverBody(data);
+            try {
+                const continuing = await NakaApi.continueWatching();
+                renderContinueWatching(Array.isArray(continuing) ? continuing : []);
+            } catch (_) {}
         } catch (error) {
             document.querySelector(".status").textContent = error.status === 401 ? "Session expirée" : error.message;
             if (error.status === 401) renderPairing();
@@ -345,12 +349,13 @@
             '</div></div></div></section>' +
             '<div class="nh-home-rows-real">' +
             sections.map(function (section, sectionIndex) {
-                return '<section class="nh-home-row-real' + (sectionIndex % 2 ? " alternate" : "") + '"><div class="nh-home-row-inner-real">' +
+                const isTop = /mieux|plus vus/i.test(section.title || "");
+                return '<section class="nh-home-row-real' + (sectionIndex % 2 ? " alternate" : "") + (isTop ? " is-top-row" : "") + '"><div class="nh-home-row-inner-real">' +
                     '<div class="nh-home-head-real"><div><p>' + (sectionIndex ? "À découvrir" : "Sélection") + '</p><h2>' + escapeHtml(section.title || "Sélection") + '</h2></div></div>' +
                     '<div class="nh-rail-real">' +
-                    section.items.slice(0, 12).map(function (item) {
+                    section.items.slice(0, 12).map(function (item, itemIndex) {
                         const image = posterUrl(item);
-                        return '<button class="nh-poster-card-real" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
+                        return '<button class="nh-poster-card-real" data-top-rank="' + (isTop ? itemIndex + 1 : "") + '" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
                             '<span class="nh-poster-real">' + (image ? '<img src="' + escapeHtml(image) + '" alt="" loading="eager">' : "") +
                             (item.voteAverage ? '<span class="nh-poster-rating-real">★ ' + escapeHtml(item.voteAverage) + '</span>' : "") + '</span>' +
                             '<strong>' + escapeHtml(itemTitle(item)) + '</strong>' +
@@ -411,6 +416,52 @@
         carouselTimer = setInterval(function () {
             setCarouselIndex(currentCarouselIndex + 1);
         }, 9000);
+    }
+
+    function renderContinueWatching(items) {
+        const body = document.getElementById("discover-body");
+        if (!body || !items.length) return;
+        const rows = body.querySelector(".nh-home-rows-real");
+        if (!rows) return;
+        let section = body.querySelector(".nh-home-continue-real");
+        if (!section) {
+            section = document.createElement("section");
+            section.className = "nh-home-continue-real";
+            const hero = body.querySelector(".nh-carousel-real");
+            hero.insertAdjacentElement("afterend", section);
+        }
+        section.innerHTML =
+            '<div class="nh-home-row-inner-real nh-home-continue-inner-real">' +
+            '<div class="nh-home-head-real"><div><p>À reprendre</p><h2>Reprendre la lecture</h2></div></div>' +
+            '<div class="nh-home-continue-rail-real">' +
+            items.slice(0, 8).map(function (item) {
+                const image = item.backdropPath
+                    ? "https://image.tmdb.org/t/p/w780" + item.backdropPath
+                    : posterUrl(item);
+                const remaining = item.duration && item.currentTime
+                    ? Math.max(0, Math.ceil((item.duration - item.currentTime) / 60))
+                    : 0;
+                const progress = Math.max(0, Math.min(100, (item.progress || 0) * 100));
+                const title = item.title || "Sans titre";
+                const subtitle = item.mediaType === "tv"
+                    ? (item.seasonNumber && item.episodeNumber
+                        ? "S" + String(item.seasonNumber).padStart(2, "0") + "E" + String(item.episodeNumber).padStart(2, "0")
+                        : "Série")
+                    : "Film";
+                return '<button class="nh-home-continue-card-real" data-content-id="' + escapeHtml(item.contentId || item.tmdbId || "") + '">' +
+                    '<span class="nh-home-continue-art-real"><img src="' + escapeHtml(image) + '" alt=""><span class="nh-home-continue-scrim-real"></span>' +
+                    '<span class="nh-home-continue-play-real"><i data-lucide="play"></i></span>' +
+                    (remaining ? '<span class="nh-home-continue-left-real">Il reste ' + remaining + ' min</span>' : "") +
+                    '</span><span class="nh-home-continue-text-real"><strong>' + escapeHtml(title) + '</strong><small>' + escapeHtml(subtitle) + '</small></span>' +
+                    '<span class="nh-home-continue-bar-real"><span style="width:' + progress + '%"></span></span></button>';
+            }).join("") +
+            '</div></div>';
+        Array.from(section.querySelectorAll("[data-content-id]")).forEach(function (card) {
+            card.addEventListener("click", function () {
+                if (card.dataset.contentId) openContent(card.dataset.contentId);
+            });
+        });
+        if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
     }
 
     function bindHomeNavigation() {

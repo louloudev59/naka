@@ -1035,6 +1035,181 @@ button, input {
     user-select: none;
 }
 
+
+.nh-home-continue-real {
+    background: var(--naka-bg);
+    border-bottom: 1px solid transparent;
+}
+
+.nh-home-continue-inner-real {
+    padding-top: 44px;
+    padding-bottom: 44px;
+}
+
+.nh-home-continue-rail-real {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    padding: 4px 0 8px;
+    scrollbar-width: none;
+}
+
+.nh-home-continue-rail-real::-webkit-scrollbar {
+    display: none;
+}
+
+.nh-home-continue-card-real {
+    width: 288px;
+    flex: 0 0 288px;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    color: var(--naka-text);
+    background: transparent;
+    text-align: left;
+    transition: transform .2s;
+}
+
+.nh-home-continue-card-real:hover,
+.nh-home-continue-card-real:focus {
+    transform: translateY(-4px);
+    outline: none;
+}
+
+.nh-home-continue-art-real {
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--naka-border);
+    border-radius: 10px;
+    display: block;
+    position: relative;
+    overflow: hidden;
+    background: var(--naka-hatch, #211d17);
+}
+
+.nh-home-continue-art-real img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+.nh-home-continue-scrim-real {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgba(16, 14, 11, .92), transparent 55%);
+}
+
+.nh-home-continue-play-real {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--naka-bg);
+    background: rgba(245, 241, 234, .92);
+    transform: translate(-50%, -50%);
+}
+
+.nh-home-continue-play-real svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+    stroke: none;
+}
+
+.nh-home-continue-left-real {
+    height: 24px;
+    border-radius: 5px;
+    padding: 0 8px;
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    display: inline-flex;
+    align-items: center;
+    color: var(--naka-text);
+    background: rgba(16, 14, 11, .72);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.nh-home-continue-text-real {
+    display: block;
+    margin-top: 10px;
+}
+
+.nh-home-continue-text-real strong,
+.nh-home-continue-text-real small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nh-home-continue-text-real strong {
+    font-size: 15px;
+}
+
+.nh-home-continue-text-real small {
+    margin-top: 2px;
+    color: var(--naka-muted);
+    font-size: 13px;
+}
+
+.nh-home-continue-bar-real {
+    height: 3px;
+    margin-top: 8px;
+    border-radius: 3px;
+    display: block;
+    overflow: hidden;
+    background: rgba(245, 241, 234, .14);
+}
+
+.nh-home-continue-bar-real > span {
+    height: 100%;
+    display: block;
+    background: var(--naka-accent);
+}
+
+.nh-home-row-real.is-top-row {
+    position: relative;
+}
+
+.nh-home-row-real.is-top-row .nh-home-row-inner-real {
+    padding-top: 54px;
+    padding-bottom: 54px;
+}
+
+.nh-home-row-real.is-top-row .nh-rail-real {
+    padding-left: 76px;
+}
+
+.nh-home-row-real.is-top-row .nh-poster-card-real {
+    position: relative;
+}
+
+.nh-home-row-real.is-top-row .nh-poster-card-real::before {
+    content: attr(data-top-rank);
+    height: 160px;
+    width: 76px;
+    position: absolute;
+    left: -82px;
+    bottom: 12px;
+    z-index: -1;
+    color: var(--naka-accent);
+    font-family: "Instrument Sans", Arial, sans-serif;
+    font-size: 96px;
+    font-weight: 800;
+    line-height: 160px;
+    opacity: .92;
+}
+
+.nh-carousel-real {
+    margin-top: 0;
+}
+
 @media (max-width: 767px) {
     .nh-tv-sechead-real {
         align-items: flex-start;
