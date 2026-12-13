@@ -178,6 +178,7 @@
 
     async function renderDiscover() {
         app.classList.remove("detail-page", "naka-scroll-page");
+        app.classList.add("naka-scroll-page");
         app.classList.remove("detail-page");
         route = "discover";
         app.innerHTML =
