@@ -1,0 +1,117 @@
+(function () {
+    "use strict";
+
+    const isLocalDevelopment =
+        location.hostname === "localhost" ||
+        location.hostname === "127.0.0.1" ||
+        location.hostname === "::1";
+    const BASE_URL = isLocalDevelopment ? "/api/v1" : "https://naka.cx/api/v1";
+    const APP_KEY = "69f19b469f07581b9192aafe21dc73569586acc2d3102abe088c3ed601738fc1";
+
+    class ApiError extends Error {
+        constructor(message, status, body) {
+            super(message || "Erreur réseau");
+            this.status = status || 0;
+            this.body = body;
+        }
+    }
+
+    async function request(path, options) {
+        const settings = options || {};
+        const headers = Object.assign({
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "X-Naka-App": APP_KEY
+        }, settings.headers || {});
+
+        const auth = NakaStorage.get("auth", null);
+        if (!settings.skipAuth && auth && auth.accessToken) {
+            headers.Authorization = "Bearer " + auth.accessToken;
+        }
+        const profile = NakaStorage.get("profile", null);
+        if (!settings.skipProfile && profile && profile.id) {
+            headers["X-Profile-Id"] = String(profile.id);
+        }
+
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timeout = setTimeout(function () {
+            if (controller) controller.abort();
+        }, settings.timeout || 20000);
+
+        let response;
+        try {
+            response = await fetch(BASE_URL + path, {
+                method: settings.method || "GET",
+                headers: headers,
+                body: settings.body === undefined ? undefined : JSON.stringify(settings.body),
+                signal: controller ? controller.signal : undefined
+            });
+        } catch (error) {
+            throw new ApiError("Impossible de joindre Naka", 0);
+        } finally {
+            clearTimeout(timeout);
+        }
+
+        let data = null;
+        try {
+            data = await response.json();
+        } catch (_) {
+            data = null;
+        }
+
+        if (!response.ok) {
+            const message =
+                data && (
+                    data.message ||
+                    data.error ||
+                    (Array.isArray(data.errors) && data.errors[0] && data.errors[0].message)
+                ) ||
+                "Requête impossible";
+            throw new ApiError(message, response.status, data);
+        }
+        return data;
+    }
+
+    window.NakaApi = {
+        request: request,
+        resolveUrl(url) {
+            if (!url) return "";
+            if (/^https?:\/\//.test(url)) return url;
+            if (isLocalDevelopment && url.startsWith("/api/")) return url;
+            return "https://naka.cx" + (url.startsWith("/") ? "" : "/") + url;
+        },
+        pairClaim(code) {
+            return request("/auth/pair/claim", {
+                method: "POST",
+                skipAuth: true,
+                skipProfile: true,
+                body: { code: code.trim().toUpperCase(), device: "tv" }
+            });
+        },
+        me() { return request("/auth/me"); },
+        logout() { return request("/auth/logout", { method: "DELETE" }); },
+        profiles() { return request("/profiles"); },
+        selectProfile(id) { return request("/profiles/" + encodeURIComponent(id) + "/select", { method: "POST" }); },
+        unlockProfile(id, pin) {
+            return request("/profiles/" + encodeURIComponent(id) + "/unlock", {
+                method: "POST",
+                body: { pin: pin }
+            });
+        },
+        discover() { return request("/browse/discover"); },
+        catalog(params) {
+            const query = params ? "?" + new URLSearchParams(params).toString() : "";
+            return request("/browse/catalog" + query);
+        },
+        genres() { return request("/browse/genres"); },
+        history() { return request("/history", { skipProfile: false }); },
+        show(id) { return request("/browse/" + encodeURIComponent(id)); },
+        credits(id) { return request("/browse/" + encodeURIComponent(id) + "/credits"); },
+        similar(id) { return request("/browse/" + encodeURIComponent(id) + "/similar"); },
+        search(query) { return request("/browse/search?q=" + encodeURIComponent(query)); },
+        streamingSource(id, params) {
+            const query = params ? "?" + new URLSearchParams(params).toString() : "";
+            return request("/streaming/source/" + encodeURIComponent(id) + query);
+        }
+    };
+}());

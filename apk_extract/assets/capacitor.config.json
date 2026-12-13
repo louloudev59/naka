@@ -1,0 +1,17 @@
+{
+	"appId": "cx.naka.tv",
+	"appName": "Naka",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https",
+		"allowNavigation": [
+			"naka.cx",
+			"*.naka.cx",
+			"*.nakastream.tv"
+		]
+	},
+	"android": {
+		"allowMixedContent": true,
+		"backgroundColor": "#0F1012"
+	}
+}

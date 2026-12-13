@@ -1,0 +1,131 @@
+{
+  "baseUrl": "https://naka.cx/api/v1",
+  "client": {
+    "http": "Axios",
+    "timeoutMs": 20000,
+    "headers": {
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+      "X-Naka-App": "69f19b469f07581b9192aafe21dc73569586acc2d3102abe088c3ed601738fc1",
+      "Authorization": "Bearer <accessToken>",
+      "X-Profile-Id": "<currentProfile.id>"
+    },
+    "skipAuthRoutes": [
+      "/auth/pair/claim",
+      "/access",
+      "/skip-segments",
+      "/tv-app/latest"
+    ],
+    "skipProfileRoutes": [
+      "/auth/pair/claim",
+      "/access",
+      "/skip-segments",
+      "/tv-app/latest"
+    ]
+  },
+  "auth": {
+    "pairClaim": {
+      "method": "POST",
+      "path": "/auth/pair/claim",
+      "body": {
+        "code": "<uppercasePairCode>",
+        "device": "tv"
+      },
+      "response": {
+        "user": "object",
+        "token": "string"
+      }
+    },
+    "currentUser": "GET /auth/me",
+    "logout": "DELETE /auth/logout",
+    "persistedStore": "nakastream-tv-auth",
+    "persistedFields": [
+      "user",
+      "accessToken",
+      "isAuthenticated"
+    ],
+    "refreshTokenObserved": false
+  },
+  "profiles": {
+    "list": "GET /profiles",
+    "select": "POST /profiles/{id}/select",
+    "update": "PATCH /profiles/{id}",
+    "unlock": "POST /profiles/{id}/unlock",
+    "preferences": "PUT /profiles/active/preferences"
+  },
+  "browse": {
+    "discover": "GET /browse/discover",
+    "movies": "GET /browse/movies",
+    "shows": "GET /browse/shows",
+    "catalog": "GET /browse/catalog",
+    "genres": "GET /browse/genres",
+    "search": "GET /browse/search?q={query}",
+    "show": "GET /browse/{id}",
+    "availableSeasons": "GET /browse/{id}/available-seasons",
+    "season": "GET /browse/{id}/season/{season}",
+    "forYou": "GET /browse/for-you",
+    "newEpisodes": "GET /browse/new-episodes",
+    "similar": "GET /browse/{id}/similar",
+    "credits": "GET /browse/{id}/credits",
+    "videos": "GET /browse/{id}/videos",
+    "random": "GET /browse/random",
+    "calendar": "GET /browse/calendar",
+    "collectionShowcase": "GET /browse/collection-showcase",
+    "collections": "GET /browse/collections",
+    "collectionDetail": "GET /browse/collections/{slug}",
+    "collectionReaction": "PUT /browse/collections/{slug}/reaction"
+  },
+  "history": {
+    "continueWatching": "GET /history?inProgress=1&limit=20",
+    "resume": "GET /history/resume/{contentId}",
+    "resumeInfo": "GET /history/resume/{contentId}",
+    "upsert": "POST /history",
+    "dismissSeries": "DELETE /history/series/{tmdbId}?mediaType={mediaType}",
+    "setWatched": "PUT /history/watched"
+  },
+  "lists": {
+    "get": "GET /playlist",
+    "add": "POST /playlist",
+    "remove": "DELETE /playlist/{contentId}",
+    "getPlaylists": "GET /playlists",
+    "getPlaylist": "GET /playlists/{id}"
+  },
+  "reactions": {
+    "list": "GET /browse/contents/user-reactions",
+    "add": "POST /browse/contents/{contentId}/react",
+    "remove": "DELETE /browse/contents/{contentId}/react"
+  },
+  "player": {
+    "streamSource": "GET /streaming/source/{contentId}",
+    "subtitlesAndStreams": "Response contains url and subtitles[].url",
+    "skipSegmentsFeature": "GET /access",
+    "skipSegments": "GET /skip-segments",
+    "introDbFallback": "https://api.theintrodb.org/v3/media",
+    "preferenceFields": [
+      "preferredAudioLang",
+      "preferredSubtitleLang"
+    ]
+  },
+  "preferences": {
+    "audioLang": "VF or en",
+    "subtitlesEnabled": "boolean",
+    "autoSubtitles": "boolean",
+    "subtitleLang": "fr",
+    "subtitlesForced": "boolean",
+    "antiSpoil": "boolean",
+    "subtitlesValues": [
+      "auto",
+      "off",
+      "subtitleTrack"
+    ]
+  },
+  "updates": {
+    "latestTvApp": "GET /tv-app/latest"
+  },
+  "externalIntegrations": {
+    "avatars": "https://api.dicebear.com/",
+    "introDatabase": "https://api.theintrodb.org/v3/media",
+    "images": "https://image.tmdb.org/t/p",
+    "trailers": "https://www.youtube-nocookie.com"
+  }
+}
