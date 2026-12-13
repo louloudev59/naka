@@ -1,7 +1,15 @@
 :root {
-    color: #f5f7ff;
+    color: #f5f1ea;
     background: #090d18;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: "Instrument Sans", Arial, Helvetica, sans-serif;
+}
+
+@font-face {
+    font-family: "Instrument Sans";
+    src: url("../fonts/instrument-sans-variable.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
 }
 
 * { box-sizing: border-box; }
@@ -1244,7 +1252,7 @@ button, input {
     padding: 0 clamp(16px, 4vw, 48px);
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: 20px;
 }
 
 .nh-brand-real {
@@ -1252,18 +1260,39 @@ button, input {
     padding: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     color: var(--naka-text);
     background: transparent;
-    font-family: "Bricolage Grotesque", Arial, sans-serif;
+    font-family: "Instrument Sans", Arial, sans-serif;
     font-size: 20px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -.01em;
 }
 
 .nh-brand-real img {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
     object-fit: cover;
+}
+
+.profile-brand-logo,
+.nh-detail-brand-real img {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    object-fit: cover;
+}
+
+.profile-brand,
+.nh-detail-brand-real {
+    gap: 8px;
+    font-family: "Instrument Sans", Arial, sans-serif;
+    font-size: 20px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -.01em;
 }
 
 .nh-brand-real:focus,
@@ -1289,6 +1318,7 @@ button, input {
     white-space: nowrap;
     color: var(--naka-muted);
     background: transparent;
+    font-family: "Instrument Sans", Arial, sans-serif;
     font-size: 15px;
     font-weight: 500;
 }
