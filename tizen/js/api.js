@@ -106,6 +106,10 @@
         genres() { return request("/browse/genres"); },
         history() { return request("/history", { skipProfile: false }); },
         show(id) { return request("/browse/" + encodeURIComponent(id)); },
+        availableSeasons(id) { return request("/browse/" + encodeURIComponent(id) + "/available-seasons"); },
+        season(id, season) {
+            return request("/browse/" + encodeURIComponent(id) + "/season/" + encodeURIComponent(season));
+        },
         credits(id) { return request("/browse/" + encodeURIComponent(id) + "/credits"); },
         similar(id) { return request("/browse/" + encodeURIComponent(id) + "/similar"); },
         search(query) { return request("/browse/search?q=" + encodeURIComponent(query)); },

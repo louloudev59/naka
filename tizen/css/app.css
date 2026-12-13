@@ -549,6 +549,549 @@ button, input {
     background: rgba(0, 0, 0, .78);
 }
 
+.nk-player-screen {
+    z-index: 300;
+    width: 100%;
+    height: 100dvh;
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #000;
+    font-family: "Instrument Sans", Arial, sans-serif;
+}
+
+.nk-player-screen video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+    background: #000;
+}
+
+.nk-player-captions {
+    z-index: 5;
+    position: absolute;
+    left: 5%;
+    right: 5%;
+    bottom: min(120px, 40%);
+    pointer-events: none;
+}
+
+.nk-player-controls {
+    z-index: 10;
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+    transition: opacity .35s;
+}
+
+.nk-player-controls.is-hidden {
+    opacity: 0;
+}
+
+.nk-player-controls button,
+.nk-player-controls input {
+    pointer-events: auto;
+}
+
+.nk-player-top {
+    height: 112px;
+    padding: max(16px, env(safe-area-inset-top, 16px)) max(20px, env(safe-area-inset-right, 20px)) 32px max(20px, env(safe-area-inset-left, 20px));
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: linear-gradient(rgba(0, 0, 0, .65), rgba(0, 0, 0, .25) 55%, transparent);
+}
+
+.nk-player-title-area {
+    min-width: 0;
+    flex: 1;
+}
+
+.nk-player-title {
+    display: block;
+    overflow: hidden;
+    color: #fff;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.nk-player-episode {
+    margin-top: 4px;
+}
+
+.nk-player-episode span {
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 6px;
+    padding: 3px 8px;
+    color: #eae5dc;
+    background: rgba(16, 14, 11, .72);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.nk-player-bottom {
+    position: relative;
+    padding: 24px 20px max(20px, env(safe-area-inset-bottom, 20px));
+    background: linear-gradient(transparent, rgba(0, 0, 0, .38) 35%, rgba(0, 0, 0, .72));
+}
+
+.nk-player-seek {
+    width: 100%;
+    height: 18px;
+    margin: 0 0 4px;
+    accent-color: var(--naka-accent);
+    cursor: pointer;
+}
+
+.nk-player-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.nk-player-bar-left,
+.nk-player-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.nk-player-icon {
+    min-width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 6px;
+    padding: 0 10px;
+    color: #fff;
+    background: transparent;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.nk-player-icon svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+    margin: auto;
+}
+
+.nk-player-play svg {
+    width: 22px;
+    height: 22px;
+}
+
+.nk-player-icon:has(.seek-label) {
+    position: relative;
+}
+
+.nk-player-icon .seek-label {
+    width: 100%;
+    position: absolute;
+    left: 0;
+    bottom: 4px;
+    font-size: 8px;
+    line-height: 1;
+    text-align: center;
+}
+
+.nk-player-icon:hover,
+.nk-player-icon:focus {
+    background: rgba(255, 255, 255, .09);
+    outline: 2px solid var(--naka-accent);
+    outline-offset: 2px;
+}
+
+.nk-player-play {
+    width: 48px;
+    font-size: 20px;
+}
+
+.nk-player-time {
+    margin-left: 8px;
+    color: #f5f1ea;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.nk-player-settings {
+    width: 290px;
+    position: absolute;
+    right: 20px;
+    bottom: 86px;
+    border: 1px solid #302a20;
+    border-radius: 8px;
+    padding: 8px;
+    color: #f5f1ea;
+    background: rgba(24, 21, 17, .96);
+}
+
+.nk-player-settings[hidden] {
+    display: none;
+}
+
+.nk-player-settings strong {
+    display: block;
+    padding: 8px 10px 10px;
+    font-size: 15px;
+}
+
+.nk-player-settings button {
+    width: 100%;
+    height: 44px;
+    border: 0;
+    border-radius: 6px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #f5f1ea;
+    background: transparent;
+    font-size: 14px;
+}
+
+.nk-player-settings button:hover,
+.nk-player-settings button:focus {
+    background: #211d17;
+    outline: 2px solid var(--naka-accent);
+}
+
+.nk-player-settings-back,
+.nk-player-settings-option {
+    width: 100%;
+    height: 44px;
+    border: 0;
+    border-radius: 6px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #f5f1ea;
+    background: transparent;
+    font-size: 14px;
+}
+
+.nk-player-settings-back {
+    border-bottom: 1px solid #302a20;
+    border-radius: 6px 6px 0 0;
+    margin-bottom: 4px;
+    font-weight: 700;
+}
+
+.nk-player-settings-back span {
+    font-size: 24px;
+    line-height: 1;
+}
+
+.nk-player-settings-option {
+    justify-content: space-between;
+}
+
+.nk-player-settings-option.active {
+    color: var(--naka-accent);
+}
+
+.nk-player-settings-option:hover,
+.nk-player-settings-option:focus,
+.nk-player-settings-back:hover,
+.nk-player-settings-back:focus {
+    background: #211d17;
+    outline: 2px solid var(--naka-accent);
+}
+
+.nh-fiche-vote-real {
+    border-radius: 4px;
+    padding: 2px 8px;
+    color: var(--naka-text);
+    background: rgba(16, 14, 11, .72);
+}
+
+.nh-tv-episodes-real {
+    margin-bottom: 48px;
+}
+
+.nh-tv-sechead-real {
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.nh-tv-sechead-real h2 {
+    margin: 0;
+    color: var(--naka-text);
+    font-family: "Instrument Sans", Arial, sans-serif;
+    font-size: clamp(24px, 2.6vw, 32px);
+}
+
+.nh-tv-season-actions-real {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.nh-tv-season-tabs-real {
+    height: 44px;
+    border: 1px solid var(--naka-border);
+    border-radius: 6px;
+    padding: 4px;
+    display: flex;
+    gap: 4px;
+    background: var(--naka-card);
+}
+
+.nh-tv-season-tab {
+    height: 34px;
+    border: 0;
+    border-radius: 4px;
+    padding: 0 14px;
+    color: var(--naka-muted);
+    background: transparent;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.nh-tv-season-tab.active {
+    color: #1c1404;
+    background: var(--naka-accent);
+}
+
+.nh-tv-antispol-real {
+    height: 44px;
+    border: 1px solid var(--naka-border);
+    border-radius: 6px;
+    padding: 0 14px;
+    color: var(--naka-text);
+    background: var(--naka-card);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.nh-tv-antispol-real.active {
+    border-color: var(--naka-accent);
+    color: var(--naka-accent);
+    background: rgba(200, 164, 104, .14);
+}
+
+.nh-tv-episode-list-real {
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--naka-border);
+    list-style: none;
+}
+
+.nh-tv-loading-real {
+    min-height: 120px;
+    display: grid;
+    place-items: center;
+    color: var(--naka-muted);
+}
+
+.nh-tv-episode-row {
+    min-height: 118px;
+    position: relative;
+    border-bottom: 1px solid var(--naka-border);
+    border-radius: 6px;
+    padding: 12px 8px;
+    display: grid;
+    grid-template-columns: 32px 160px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+}
+
+.nh-tv-episode-row:hover {
+    background: var(--naka-card);
+}
+
+.nh-tv-episode-num {
+    color: var(--naka-muted);
+    font-size: 22px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.nh-tv-episode-thumb {
+    width: 160px;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--naka-border);
+    border-radius: 8px;
+    padding: 0;
+    position: relative;
+    overflow: hidden;
+    background: var(--naka-card);
+}
+
+.nh-tv-episode-thumb img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+.nh-tv-episode-play {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    color: #1c1404;
+    background: rgba(245, 241, 234, .92);
+    transform: translate(-50%, -50%);
+    opacity: 0;
+}
+
+.nh-tv-episode-thumb:hover .nh-tv-episode-play,
+.nh-tv-episode-thumb:focus .nh-tv-episode-play {
+    opacity: 1;
+}
+
+.nh-tv-episode-body {
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    color: var(--naka-text);
+    background: transparent;
+    text-align: left;
+}
+
+.nh-tv-episode-body strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 16px;
+}
+
+.nh-tv-episode-overview {
+    max-width: 650px;
+    margin-top: 4px;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--naka-muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.nh-tv-episode-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--naka-muted);
+}
+
+.nh-tv-episode-vu,
+.nh-tv-episode-play-button {
+    height: 40px;
+    border: 1px solid var(--naka-border);
+    border-radius: 6px;
+    color: var(--naka-text);
+    background: var(--naka-card);
+}
+
+.nh-tv-episode-vu {
+    padding: 0 12px;
+}
+
+.nh-tv-episode-vu svg {
+    width: 14px;
+    height: 14px;
+    margin-right: 4px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3.5;
+}
+
+.nh-tv-episode-play-button {
+    width: 40px;
+    display: grid;
+    place-items: center;
+}
+
+.nh-tv-episode-play-button svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+    stroke: none;
+}
+
+.nh-tv-episode-row.is-anti-spoil .nh-tv-episode-overview {
+    color: transparent;
+    background: var(--naka-border);
+    border-radius: 4px;
+    user-select: none;
+}
+
+@media (max-width: 767px) {
+    .nh-tv-sechead-real {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .nh-tv-season-actions-real {
+        width: 100%;
+        align-items: stretch;
+    }
+
+    .nh-tv-season-tabs-real {
+        max-width: calc(100% - 118px);
+        overflow-x: auto;
+    }
+
+    .nh-tv-season-tab {
+        padding: 0 10px;
+    }
+
+    .nh-tv-antispol-real {
+        padding: 0 10px;
+    }
+
+    .nh-tv-episode-row {
+        min-height: 92px;
+        grid-template-columns: 48px 48px minmax(0, 1fr);
+        gap: 12px;
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    .nh-tv-episode-num {
+        font-size: 18px;
+    }
+
+    .nh-tv-episode-thumb {
+        width: 48px;
+        height: 72px;
+        aspect-ratio: 2 / 3;
+    }
+
+    .nh-tv-episode-actions {
+        grid-column: 3;
+    }
+
+    .nh-tv-episode-actions > span,
+    .nh-tv-episode-vu {
+        display: none;
+    }
+
+    .nh-tv-episode-play-button {
+        position: absolute;
+        right: 16px;
+    }
+}
+
 .profile-add-icon {
     width: 104px;
     height: 104px;

@@ -93,6 +93,100 @@
         refreshFocusables(app);
     }
 
+    async function loadTvEpisodes(content) {
+        const tabs = document.getElementById("tv-season-tabs");
+        const list = document.getElementById("tv-episode-list");
+        if (!tabs || !list) return;
+        let antiSpoil = false;
+        const antiSpoilButton = document.getElementById("tv-antispol");
+        if (antiSpoilButton) {
+            antiSpoilButton.addEventListener("click", function () {
+                antiSpoil = !antiSpoil;
+                antiSpoilButton.classList.toggle("active", antiSpoil);
+                antiSpoilButton.setAttribute("aria-pressed", antiSpoil ? "true" : "false");
+                renderCurrentSeason();
+            });
+        }
+
+        let available;
+        let seasonCache = {};
+        let currentSeason = null;
+        try {
+            available = await NakaApi.availableSeasons(content.id);
+            const seasons = Array.isArray(available.seasons) ? available.seasons : [];
+            if (!seasons.length) {
+                list.innerHTML = '<li class="nh-tv-loading-real">Aucun épisode disponible.</li>';
+                return;
+            }
+            tabs.innerHTML = seasons.map(function (season) {
+                return '<button type="button" class="nh-tv-season-tab" data-season="' + season + '" aria-pressed="false">Saison ' + season + '</button>';
+            }).join("");
+            currentSeason = seasons[0];
+            tabs.querySelector('[data-season="' + currentSeason + '"]').classList.add("active");
+            tabs.querySelector('[data-season="' + currentSeason + '"]').setAttribute("aria-pressed", "true");
+        } catch (error) {
+            list.innerHTML = '<li class="nh-tv-loading-real">' + escapeHtml(error.message) + '</li>';
+            return;
+        }
+
+        async function renderCurrentSeason() {
+            list.innerHTML = '<li class="nh-tv-loading-real">Chargement des épisodes…</li>';
+            try {
+                if (!seasonCache[currentSeason]) {
+                    seasonCache[currentSeason] = await NakaApi.season(content.id, currentSeason);
+                }
+                const season = seasonCache[currentSeason];
+                const episodes = Array.isArray(season.episodes) ? season.episodes : [];
+                list.innerHTML = episodes.map(function (episode) {
+                    const still = episode.still_path
+                        ? "https://image.tmdb.org/t/p/w300" + episode.still_path
+                        : posterUrl(content);
+                    const title = episode.name || ("Épisode " + episode.episode_number);
+                    const overview = episode.overview || "";
+                    const runtime = episode.runtime ? episode.runtime + " min" : "";
+                    return '<li class="nh-tv-episode-row' + (antiSpoil ? " is-anti-spoil" : "") + '">' +
+                        '<span class="nh-tv-episode-num">' + episode.episode_number + '</span>' +
+                        '<button class="nh-tv-episode-thumb" data-episode="' + episode.episode_number + '" aria-label="Lire ' + escapeHtml(title) + '">' +
+                        '<img src="' + escapeHtml(still) + '" alt="" loading="lazy">' +
+                        '<span class="nh-tv-episode-play">▶</span>' +
+                        '</button>' +
+                        '<button class="nh-tv-episode-body" data-episode="' + episode.episode_number + '">' +
+                        '<strong>' + escapeHtml(title) + '</strong>' +
+                        '<span class="nh-tv-episode-overview">' + escapeHtml(antiSpoil ? "Résumé masqué" : overview) + '</span>' +
+                        '</button>' +
+                        '<div class="nh-tv-episode-actions">' +
+                        (runtime ? '<span>' + escapeHtml(runtime) + '</span>' : "") +
+                        '<button class="nh-tv-episode-vu" type="button" aria-label="Marquer comme vu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> Vu</button>' +
+                        '<button class="nh-tv-episode-play-button" type="button" data-episode="' + episode.episode_number + '" aria-label="Lire l’épisode ' + episode.episode_number + '"><i data-lucide="play"></i></button>' +
+                        '</div></li>';
+                }).join("");
+
+                if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+                Array.from(list.querySelectorAll("[data-episode]")).forEach(function (button) {
+                    button.addEventListener("click", function () {
+                        const episodeNumber = Number(button.dataset.episode);
+                        playContent(content, currentSeason, episodeNumber);
+                    });
+                });
+            } catch (error) {
+                list.innerHTML = '<li class="nh-tv-loading-real">' + escapeHtml(error.message) + '</li>';
+            }
+        }
+
+        tabs.addEventListener("click", function (event) {
+            const tab = event.target.closest("[data-season]");
+            if (!tab) return;
+            currentSeason = Number(tab.dataset.season);
+            Array.from(tabs.querySelectorAll("[data-season]")).forEach(function (candidate) {
+                const active = candidate === tab;
+                candidate.classList.toggle("active", active);
+                candidate.setAttribute("aria-pressed", active ? "true" : "false");
+            });
+            renderCurrentSeason();
+        });
+        renderCurrentSeason();
+    }
+
     async function pair(code) {
         if (!code.trim()) {
             document.getElementById("pair-error").textContent = "Le code est obligatoire.";
@@ -370,6 +464,10 @@
             ["Lieu de l'action", content.about && content.about.locations ? content.about.locations.join(", ") : ""],
             ["Récompenses", content.about && content.about.awardDetails ? content.about.awardDetails.join(", ") : ""]
         ].filter(function (fact) { return fact[1]; });
+        if (content.mediaType === "tv" && content.numberOfSeasons) {
+            facts.unshift(["Saisons", String(content.numberOfSeasons)]);
+            facts.unshift(["Épisodes", String(content.numberOfEpisodes || "")]);
+        }
 
         app.innerHTML =
             '<section class="nh-fiche-real" style="--detail-backdrop:url(' + escapeHtml(backdrop) + ')">' +
@@ -388,19 +486,32 @@
             (content.mediaType === "tv" ? "Séries" : "Films") + '</span><span>›</span><strong>' + escapeHtml(itemTitle(content)) + '</strong></nav>' +
             '<div class="nh-fiche-bg-real"></div>' +
             '<header class="nh-fiche-hero-real">' +
-            '<div class="nh-fiche-badges-real"><span>Film</span>' + (year ? '<span>' + escapeHtml(year) + '</span>' : "") +
-            (runtime ? '<span>· ' + escapeHtml(runtime) + '</span>' : "") + '</div>' +
+            '<div class="nh-fiche-badges-real"><span>' + (content.mediaType === "tv" ? "Série" : "Film") + '</span>' +
+            (content.voteAverage ? '<span class="nh-fiche-vote-real">★ ' + escapeHtml(content.voteAverage) + '</span>' : "") +
+            (year ? '<span>' + escapeHtml(year) + '</span>' : "") +
+            (runtime ? '<span>· ' + escapeHtml(runtime) + '</span>' : "") +
+            (content.mediaType === "tv" && content.numberOfEpisodes
+                ? '<span>· ' + escapeHtml(content.numberOfEpisodes) + ' épisodes</span><span>· ' +
+                  escapeHtml(content.numberOfSeasons) + ' saisons</span>'
+                : "") + '</div>' +
             '<h1>' + escapeHtml(itemTitle(content)) + '</h1>' +
             (genres ? '<div class="nh-fiche-genres-real">' + escapeHtml(genres) + '</div>' : "") +
             '<p class="nh-fiche-overview-real">' + escapeHtml(content.overview || "") + '</p>' +
             '<div class="nh-fiche-actions-real">' +
-            '<button class="nh-fiche-play-real" id="detail-play"><span>▶</span><span><strong>Lecture</strong><small>' + escapeHtml(runtime) + '</small></span></button>' +
+            '<button class="nh-fiche-play-real" id="detail-play"><span>▶</span><span><strong>Lecture</strong><small>' +
+            (content.mediaType === "tv" ? "Commencer au premier épisode" : escapeHtml(runtime)) + '</small></span></button>' +
             '<button class="nh-fiche-action-real">✓ Ma liste</button>' +
             '<button class="nh-fiche-action-real">✓ Déjà vu</button>' +
             '<button class="nh-fiche-action-real">↓ Hors ligne</button>' +
             '<button class="nh-fiche-action-real">↗ Partager</button>' +
             '</div></header>' +
             '<div class="nh-fiche-body-real">' +
+            (content.mediaType === "tv"
+                ? '<section class="nh-detail-section-real nh-tv-episodes-real" id="tv-episodes"><div class="nh-tv-sechead-real">' +
+                  '<h2>Épisodes</h2><div class="nh-tv-season-actions-real"><div id="tv-season-tabs" class="nh-tv-season-tabs-real"></div>' +
+                  '<button class="nh-tv-antispol-real" type="button" id="tv-antispol">◉ Anti-spoil</button></div></div>' +
+                  '<ol id="tv-episode-list" class="nh-tv-episode-list-real"><li class="nh-tv-loading-real">Chargement des épisodes…</li></ol></section>'
+                : "") +
             (creditItems.length ? '<section class="nh-detail-section-real"><h2>Au générique</h2><div class="nh-cast-real">' +
             creditItems.slice(0, 12).map(function (person) {
                 const name = person.name || person.originalName || "Interprète";
@@ -422,6 +533,10 @@
             '<div><dt>Source</dt><dd>TMDB</dd></div></dl></section>' +
             '</div></section>';
 
+        if (content.mediaType === "tv") {
+            loadTvEpisodes(content);
+        }
+
         const detailProfile = NakaStorage.get("profile", null);
         const detailAccount = document.getElementById("detail-account");
         if (detailProfile && detailProfile.avatar && detailAccount) {
@@ -436,7 +551,13 @@
         document.getElementById("detail-profiles").addEventListener("click", loadProfiles);
         document.getElementById("detail-account").addEventListener("click", loadProfiles);
         document.getElementById("detail-crumb-home").addEventListener("click", renderDiscover);
-        document.getElementById("detail-play").addEventListener("click", function () { playContent(content); });
+        document.getElementById("detail-play").addEventListener("click", function () {
+            if (content.mediaType === "tv") {
+                playContent(content, null, null);
+            } else {
+                playContent(content);
+            }
+        });
         Array.from(app.querySelectorAll(".nh-similar-real [data-content-id]")).forEach(function (card) {
             card.addEventListener("click", function () { openContent(card.dataset.contentId); });
         });
@@ -444,19 +565,178 @@
         refreshFocusables(app);
     }
 
-    async function playContent(content) {
+    function openSimpleSettingsList(title, items) {
+        const main = document.getElementById("player-settings-main");
+        const list = document.getElementById("player-settings-list");
+        if (!main || !list) return;
+        main.hidden = true;
+        list.hidden = false;
+        list.innerHTML =
+            '<button type="button" class="nk-player-settings-back" id="player-settings-back"><span>‹</span>' +
+            escapeHtml(title) + '</button>' +
+            items.map(function (item, index) {
+                return '<button type="button" class="nk-player-settings-option' + (item.active ? " active" : "") + '" data-simple-setting="' + index + '">' +
+                    '<span>' + escapeHtml(item.label) + '</span>' +
+                    (item.active ? '<span aria-hidden="true">✓</span>' : '') +
+                    '</button>';
+            }).join("");
+        document.getElementById("player-settings-back").addEventListener("click", function () {
+            list.hidden = true;
+            main.hidden = false;
+        });
+        Array.from(list.querySelectorAll("[data-simple-setting]")).forEach(function (button) {
+            button.addEventListener("click", function () {
+                items[Number(button.dataset.simpleSetting)].select();
+                list.hidden = true;
+                main.hidden = false;
+                Array.from(list.querySelectorAll(".nk-player-settings-option")).forEach(function (option) {
+                    option.classList.remove("active");
+                    const check = option.querySelector('[aria-hidden="true"]');
+                    if (check) check.remove();
+                });
+                button.classList.add("active");
+                button.insertAdjacentHTML("beforeend", '<span aria-hidden="true">✓</span>');
+            });
+        });
+    }
+
+    async function playContent(content, seasonNumber, episodeNumber) {
         route = "player";
         app.innerHTML =
-            '<section class="player-view"><video id="naka-player" controls autoplay playsinline></video>' +
-            '<button class="player-back" id="player-back" aria-label="Retour">← Retour</button>' +
+            '<section class="nk-player-screen"><video id="naka-player" autoplay playsinline></video>' +
+            '<div class="nk-player-captions"></div>' +
+            '<div class="nk-player-controls">' +
+            '<div class="nk-player-top"><button class="nk-player-icon" id="player-back" aria-label="Retour"><i data-lucide="arrow-left"></i></button>' +
+            '<div class="nk-player-title-area"><span id="player-episode-title" class="nk-player-title">' + escapeHtml(itemTitle(content)) + '</span>' +
+            (content.mediaType === "tv" ? '<div class="nk-player-episode"><span>S02E07</span></div>' : "") +
+            '</div>' +
+            '<button class="nk-player-icon" id="player-info" aria-label="Voir la fiche" title="Voir la fiche"><i data-lucide="info"></i></button>' +
+            '<button class="nk-player-icon" id="player-report" aria-label="Signaler un problème" title="Signaler un problème"><i data-lucide="flag"></i></button></div>' +
+            '<div class="nk-player-bottom">' +
+            '<input class="nk-player-seek" id="player-seek" type="range" min="0" max="1000" value="0" aria-label="Progression">' +
+            '<div class="nk-player-bar"><div class="nk-player-bar-left">' +
+            '<button class="nk-player-icon nk-player-play" id="player-play" aria-label="Lecture"><i data-lucide="play"></i></button>' +
+            '<button class="nk-player-icon" id="player-back10" aria-label="Reculer 10 secondes"><i data-lucide="rotate-ccw"></i><span class="seek-label">10</span></button>' +
+            '<button class="nk-player-icon" id="player-forward10" aria-label="Avancer 10 secondes"><i data-lucide="rotate-cw"></i><span class="seek-label">10</span></button>' +
+            '<button class="nk-player-icon" id="player-mute" aria-label="Activer ou couper le son"><i data-lucide="volume-x"></i></button>' +
+            '<span class="nk-player-time" id="player-time">0:00 / 0:00</span></div>' +
+            '<div class="nk-player-bar-right">' +
+            '<button class="nk-player-icon" id="player-settings" aria-label="Paramètres"><i data-lucide="settings"></i></button>' +
+            '<button class="nk-player-icon" id="player-pip" aria-label="Picture-in-Picture"><i data-lucide="picture-in-picture-2"></i></button>' +
+            '<button class="nk-player-icon" id="player-fullscreen" aria-label="Plein écran"><i data-lucide="maximize"></i></button></div></div>' +
+            '<div class="nk-player-settings" id="player-settings-panel" hidden><strong>Paramètres</strong>' +
+            '<div id="player-settings-main">' +
+            '<button type="button" id="player-audio-setting"><span>Piste audio</span><span id="player-audio-value">' +
+            escapeHtml((content.audioLanguages && content.audioLanguages[0]) || "Français") + '</span></button>' +
+            '<button type="button" id="player-subtitle-setting"><span>Sous-titres</span><span id="player-subtitle-value">Désactivés</span></button>' +
+            '<button type="button" id="player-speed-setting"><span>Vitesse de lecture</span><span id="player-speed-value">Normal</span></button>' +
+            '</div><div id="player-settings-list" hidden></div>' +
+            '</div></div></div>' +
             '<div class="player-message" id="player-message">Chargement de la lecture…</div></section>';
         document.getElementById("player-back").addEventListener("click", function () { renderContent(content); });
+        document.getElementById("player-info").addEventListener("click", function () { renderContent(content); });
+        document.getElementById("player-settings").addEventListener("click", function () {
+            const panel = document.getElementById("player-settings-panel");
+            panel.hidden = !panel.hidden;
+        });
+        document.getElementById("player-audio-setting").addEventListener("click", function () {
+            const source = window.__NakaSource || {};
+            const tracks = source.audioTracks && source.audioTracks.length
+                ? source.audioTracks
+                : (content.audioLanguages || []).map(function (lang) {
+                    return { lang: lang, label: lang === "fr" ? "Français" : (lang === "en" ? "English" : lang), default: lang === "fr" };
+                });
+            openSimpleSettingsList("Piste audio", tracks.map(function (track, index) {
+                return {
+                    label: track.label || track.lang || "Audio",
+                    active: !!track.default,
+                    select: function () {
+                        document.getElementById("player-audio-value").textContent = track.label || track.lang || "Audio";
+                        const hls = window.NakaHls;
+                        if (hls && hls.audioTracks && hls.audioTracks.length && hls.audioTrack !== index) {
+                            hls.audioTrack = index;
+                        }
+                    }
+                };
+            }));
+        });
+        document.getElementById("player-subtitle-setting").addEventListener("click", function () {
+            const source = window.__NakaSource || {};
+            const items = [{ label: "Désactivés", active: false, select: function () {
+                Array.from(document.querySelectorAll("#naka-player track")).forEach(function (track) { track.track.mode = "disabled"; });
+                document.getElementById("player-subtitle-value").textContent = "Désactivés";
+            } }];
+            (source.subtitles || []).forEach(function (subtitle, subtitleIndex) {
+                items.push({
+                    label: subtitle.label || subtitle.lang || "Sous-titres",
+                    active: !!subtitle.default && !subtitle.forced,
+                    select: function () {
+                        const tracks = document.querySelectorAll("#naka-player track");
+                        Array.from(tracks).forEach(function (track, index) {
+                            track.track.mode = index === subtitleIndex ? "showing" : "disabled";
+                        });
+                        document.getElementById("player-subtitle-value").textContent = subtitle.label || subtitle.lang || "Sous-titres";
+                    }
+                });
+            });
+            openSimpleSettingsList("Sous-titres", items);
+        });
+        if (window.lucide) {
+            window.lucide.createIcons({
+                icons: window.lucide.icons,
+                attrs: { "stroke-width": 2, "aria-hidden": "true" }
+            });
+        }
 
         try {
-            const source = await NakaApi.streamingSource(content.id);
+            let params = null;
+            if (content.mediaType === "tv") {
+                try {
+                    let selectedSeason = seasonNumber;
+                    let selectedEpisode = episodeNumber;
+                    if (!selectedSeason || !selectedEpisode) {
+                        const available = await NakaApi.availableSeasons(content.id);
+                        const seasons = Array.isArray(available.seasons) ? available.seasons : [];
+                        if (seasons.length) {
+                            selectedSeason = seasons[0];
+                            const seasonData = await NakaApi.season(content.id, selectedSeason);
+                            const episodes = Array.isArray(seasonData.episodes) ? seasonData.episodes : [];
+                            selectedEpisode = episodes.length ? episodes[0].episode_number : 1;
+                        }
+                    }
+                    if (selectedSeason && selectedEpisode) {
+                        params = { season: selectedSeason, episode: selectedEpisode };
+                        document.querySelector(".nk-player-episode span").textContent =
+                            "S" + String(selectedSeason).padStart(2, "0") + "E" +
+                            String(selectedEpisode).padStart(2, "0");
+                        const seasonData = await NakaApi.season(content.id, selectedSeason);
+                        const episodes = Array.isArray(seasonData.episodes) ? seasonData.episodes : [];
+                        const episodeTitle = episodes.find(function (episode) {
+                            return episode.episode_number === selectedEpisode;
+                        });
+                        if (episodeTitle && episodeTitle.name) {
+                            document.getElementById("player-episode-title").textContent = episodeTitle.name;
+                        }
+                    }
+                } catch (_) {}
+            }
+            const source = await NakaApi.streamingSource(content.id, params);
+            window.__NakaSource = source;
             const video = document.getElementById("naka-player");
             const message = document.getElementById("player-message");
             const streamUrl = NakaApi.resolveUrl(source.url);
+            const defaultAudioTrack = (source.audioTracks || []).find(function (track) { return track.default; });
+            if (defaultAudioTrack) {
+                document.getElementById("player-audio-value").textContent =
+                    defaultAudioTrack.label || defaultAudioTrack.lang || "Audio";
+            }
+            const defaultSubtitle = (source.subtitles || []).find(function (subtitle) {
+                return subtitle.default && !subtitle.forced;
+            });
+            if (defaultSubtitle) {
+                document.getElementById("player-subtitle-value").textContent =
+                    defaultSubtitle.label || defaultSubtitle.lang || "Sous-titres";
+            }
 
             if (window.Hls && Hls.isSupported()) {
                 window.NakaHls = window.NakaHls || null;
@@ -488,7 +768,7 @@
                 track.srclang = subtitle.lang || "fr";
                 track.label = subtitle.label || subtitle.lang || "Sous-titres";
                 track.src = NakaApi.resolveUrl(subtitle.url);
-                if (subtitle.default) track.default = true;
+                if (subtitle.default && !subtitle.forced) track.default = true;
                 video.appendChild(track);
             });
 
@@ -500,6 +780,177 @@
             }, { once: true });
             video.load();
             try { await video.play(); } catch (_) {}
+
+            const playButton = document.getElementById("player-play");
+            const seek = document.getElementById("player-seek");
+            const time = document.getElementById("player-time");
+            const mute = document.getElementById("player-mute");
+
+            function formatTime(value) {
+                if (!Number.isFinite(value)) return "0:00";
+                const total = Math.max(0, Math.floor(value));
+                const hours = Math.floor(total / 3600);
+                const minutes = Math.floor((total % 3600) / 60);
+                const seconds = total % 60;
+                return (hours ? hours + ":" : "") +
+                    (hours ? String(minutes).padStart(2, "0") : minutes) + ":" +
+                    String(seconds).padStart(2, "0");
+            }
+
+            video.addEventListener("timeupdate", function () {
+                if (video.duration) seek.value = String(Math.round(video.currentTime / video.duration * 1000));
+                time.textContent = formatTime(video.currentTime) + " / " + formatTime(video.duration);
+                playButton.innerHTML = '<i data-lucide="' + (video.paused ? "play" : "pause") + '"></i>';
+                playButton.setAttribute("aria-label", video.paused ? "Lecture" : "Pause");
+                if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+            });
+            seek.addEventListener("input", function () {
+                if (video.duration) video.currentTime = Number(seek.value) / 1000 * video.duration;
+            });
+            playButton.addEventListener("click", function () {
+                if (video.paused) video.play().catch(function () {});
+                else video.pause();
+            });
+            document.getElementById("player-back10").addEventListener("click", function () {
+                video.currentTime = Math.max(0, video.currentTime - 10);
+            });
+            document.getElementById("player-forward10").addEventListener("click", function () {
+                video.currentTime = Math.min(video.duration || video.currentTime + 10, video.currentTime + 10);
+            });
+            mute.addEventListener("click", function () {
+                video.muted = !video.muted;
+                mute.innerHTML = '<i data-lucide="' + (video.muted ? "volume-x" : "volume-2") + '"></i>';
+                if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+            });
+            document.getElementById("player-fullscreen").addEventListener("click", function () {
+                const screen = document.querySelector(".nk-player-screen");
+                if (document.fullscreenElement) document.exitFullscreen();
+                else if (screen.requestFullscreen) screen.requestFullscreen();
+            });
+            document.getElementById("player-pip").addEventListener("click", function () {
+                if (document.pictureInPictureElement) document.exitPictureInPicture();
+                else if (video.requestPictureInPicture) video.requestPictureInPicture();
+            });
+            const settingsMain = document.getElementById("player-settings-main");
+            const settingsList = document.getElementById("player-settings-list");
+
+            function openSettingsList(title, items) {
+                settingsMain.hidden = true;
+                settingsList.hidden = false;
+                settingsList.innerHTML =
+                    '<button type="button" class="nk-player-settings-back" id="player-settings-back"><span>‹</span>' +
+                    escapeHtml(title) + '</button>' +
+                    items.map(function (item, index) {
+                        return '<button type="button" class="nk-player-settings-option' + (item.active ? " active" : "") + '" data-setting-index="' + index + '">' +
+                            '<span>' + escapeHtml(item.label) + '</span>' +
+                            (item.active ? '<span aria-hidden="true">✓</span>' : "") +
+                            '</button>';
+                    }).join("");
+                document.getElementById("player-settings-back").addEventListener("click", function () {
+                    settingsList.hidden = true;
+                    settingsMain.hidden = false;
+                });
+                Array.from(settingsList.querySelectorAll("[data-setting-index]")).forEach(function (button) {
+                    button.addEventListener("click", function () {
+                        items[Number(button.dataset.settingIndex)].select();
+                    });
+                });
+            }
+
+            const audioTracks = source.audioTracks || content.audioLanguages || [];
+            const audioItems = audioTracks.map(function (track) {
+                const label = typeof track === "string" ? track : (track.label || track.lang || "Audio");
+                return {
+                    label: label,
+                    active: typeof track === "object" ? !!track.default : label === "fr",
+                    select: function () {
+                        const hls = window.NakaHls;
+                        if (hls && hls.audioTracks && hls.audioTracks.length) {
+                            const index = hls.audioTracks.findIndex(function (hlsTrack) {
+                                return (hlsTrack.name || "").toLowerCase() === label.toLowerCase() ||
+                                    (hlsTrack.lang || "").toLowerCase() === (typeof track === "object" ? (track.lang || "") : "").toLowerCase();
+                            });
+                            if (index >= 0) hls.audioTrack = index;
+                        }
+                        document.getElementById("player-audio-value").textContent = label === "fr" ? "Français" : label;
+                        settingsList.hidden = true;
+                        settingsMain.hidden = false;
+                    }
+                };
+            });
+            if (window.NakaHls && window.NakaHls.audioTracks) {
+                window.NakaHls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function () {
+                    const currentIndex = window.NakaHls.audioTrack;
+                    const currentTrack = window.NakaHls.audioTracks[currentIndex];
+                    if (currentTrack) {
+                        document.getElementById("player-audio-value").textContent =
+                            currentTrack.name || currentTrack.lang || "Audio";
+                    }
+                });
+                window.NakaHls.on(Hls.Events.AUDIO_TRACK_SWITCHED, function () {
+                    const currentIndex = window.NakaHls.audioTrack;
+                    const currentTrack = window.NakaHls.audioTracks[currentIndex];
+                    if (currentTrack) {
+                        document.getElementById("player-audio-value").textContent =
+                            currentTrack.name || currentTrack.lang || "Audio";
+                    }
+                });
+            }
+            document.getElementById("player-audio-setting").addEventListener("click", function () {
+                openSettingsList("Piste audio", audioItems);
+            });
+
+            const subtitleItems = [
+                {
+                    label: "Désactivés",
+                    active: true,
+                    select: function () {
+                        for (let index = 0; index < video.textTracks.length; index += 1) video.textTracks[index].mode = "disabled";
+                        document.getElementById("player-subtitle-value").textContent = "Désactivés";
+                        settingsList.hidden = true;
+                        settingsMain.hidden = false;
+                    }
+                }
+            ].concat((source.subtitles || []).map(function (subtitle, subtitleIndex) {
+                return {
+                    label: subtitle.label || subtitle.lang || "Sous-titres",
+                    active: !!subtitle.default,
+                    select: function () {
+                        for (let index = 0; index < video.textTracks.length; index += 1) {
+                            video.textTracks[index].mode = index === subtitleIndex ? "showing" : "disabled";
+                        }
+                        document.getElementById("player-subtitle-value").textContent = subtitle.label || subtitle.lang || "Sous-titres";
+                        settingsList.hidden = true;
+                        settingsMain.hidden = false;
+                    }
+                };
+            }));
+            document.getElementById("player-subtitle-setting").addEventListener("click", function () {
+                openSettingsList("Sous-titres", subtitleItems);
+            });
+            document.getElementById("player-speed-setting").addEventListener("click", function () {
+                const speeds = [1, 1.25, 1.5, 2, 0.75];
+                const nextIndex = (speeds.indexOf(video.playbackRate) + 1) % speeds.length;
+                video.playbackRate = speeds[nextIndex];
+                document.getElementById("player-speed-value").textContent =
+                    video.playbackRate === 1 ? "Normal" : video.playbackRate + "x";
+            });
+
+            const controls = document.querySelector(".nk-player-controls");
+            let controlsTimer = null;
+            function showControls() {
+                if (!controls) return;
+                controls.classList.remove("is-hidden");
+                clearTimeout(controlsTimer);
+                controlsTimer = setTimeout(function () {
+                    if (!document.activeElement || !controls.contains(document.activeElement)) {
+                        controls.classList.add("is-hidden");
+                    }
+                }, 5000);
+            }
+            document.querySelector(".nk-player-screen").addEventListener("mousemove", showControls);
+            document.querySelector(".nk-player-screen").addEventListener("keydown", showControls);
+            showControls();
         } catch (error) {
             document.getElementById("player-message").textContent = error.message;
         }
