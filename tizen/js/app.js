@@ -508,17 +508,29 @@
     let catalogPage = 1;
     let catalogType = "";
     let catalogMeta = null;
+    let catalogView = "list";
 
     async function loadGenres() {
         try {
             const data = await NakaApi.genres();
-            const select = document.getElementById("catalog-genre");
-            if (!select) return;
+            const pills = document.getElementById("catalog-genre-pills");
+            if (!pills) return;
             (data.genres || []).forEach(function (genre) {
-                const option = document.createElement("option");
-                option.value = genre.id;
-                option.textContent = genre.name + " (" + genre.count + ")";
-                select.appendChild(option);
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "nh-cat-pill";
+                button.dataset.genre = genre.id;
+                button.innerHTML = escapeHtml(genre.name) + '<span class="nh-cat-pill-count">' + genre.count + '</span>';
+                pills.appendChild(button);
+            });
+            Array.from(pills.querySelectorAll(".nh-cat-pill")).forEach(function (button) {
+                button.addEventListener("click", function () {
+                    button.classList.toggle("active");
+                    button.setAttribute("aria-pressed", button.classList.contains("active") ? "true" : "false");
+                    const active = Array.from(pills.querySelectorAll(".active")).map(function (item) { return item.dataset.genre; });
+                    document.getElementById("catalog-genre").value = active.join(",");
+                    loadCatalog(true);
+                });
             });
         } catch (_) {}
     }
@@ -548,21 +560,39 @@
                 more.hidden = true;
                 return;
             }
-            if (reset) results.innerHTML = '<div class="catalog-grid"></div>';
-            const grid = results.querySelector(".catalog-grid");
-            grid.insertAdjacentHTML("beforeend", items.map(function (item) {
-                const image = posterUrl(item);
-                return '<button class="catalog-card" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
-                    '<span class="catalog-card-art">' + (image ? '<img src="' + escapeHtml(image) + '" alt="" loading="eager">' : "") +
-                    (item.voteAverage ? '<span class="catalog-rating">★ ' + escapeHtml(item.voteAverage) + '</span>' : "") +
-                    '</span><strong>' + escapeHtml(itemTitle(item)) + '</strong>' +
-                    '<span>' + (item.mediaType === "tv" ? "Série" : "Film") + '</span></button>';
-            }).join(""));
-            Array.from(grid.querySelectorAll(".catalog-card")).forEach(function (card) {
-                card.addEventListener("click", function () {
-                    if (card.dataset.contentId) openContent(card.dataset.contentId);
-                });
-            });
+            if (reset) {
+                results.innerHTML = catalogView === "grid"
+                    ? '<div class="catalog-grid"></div>'
+                    : '<ol class="nh-cat-results"></ol>';
+            }
+            const count = document.getElementById("catalog-count");
+            if (count && catalogMeta) count.textContent = catalogMeta.total.toLocaleString("fr-FR");
+            if (catalogView === "grid") {
+                const grid = results.querySelector(".catalog-grid");
+                grid.insertAdjacentHTML("beforeend", items.map(function (item) {
+                    const image = posterUrl(item);
+                    return '<button class="catalog-card" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
+                        '<span class="catalog-card-art">' + (image ? '<img src="' + escapeHtml(image) + '" alt="" loading="eager">' : "") +
+                        (item.voteAverage ? '<span class="catalog-rating">★ ' + escapeHtml(item.voteAverage) + '</span>' : "") +
+                        '</span><strong>' + escapeHtml(itemTitle(item)) + '</strong>' +
+                        '<span>' + (item.mediaType === "tv" ? "Série" : "Film") + '</span></button>';
+                }).join(""));
+                bindCatalogCardClicks(grid);
+            } else {
+                const list = results.querySelector(".nh-cat-results");
+                list.insertAdjacentHTML("beforeend", items.map(function (item) {
+                    const image = posterUrl(item);
+                    const year = item.releaseDate ? item.releaseDate.slice(0, 4) : "";
+                    return '<li class="nh-cat-row" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
+                        '<button class="nh-cat-row-poster" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '" aria-label="' + escapeHtml(itemTitle(item)) + '">' +
+                        (image ? '<img src="' + escapeHtml(image) + '" alt="" loading="lazy">' : "") + '</button>' +
+                        '<div class="nh-cat-row-body"><button class="nh-cat-row-title" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
+                        escapeHtml(itemTitle(item)) + '</button><p>' + escapeHtml((item.mediaType === "tv" ? "Série" : "Film") + (year ? " · " + year : "")) + '</p></div>' +
+                        '<div class="nh-cat-row-actions">' + (item.voteAverage ? '<span class="nh-cat-row-rating">★ ' + escapeHtml(item.voteAverage) + '</span>' : "") +
+                        '<button class="nh-cat-row-open" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '" aria-label="Plus d’informations">ⓘ</button></div></li>';
+                }).join(""));
+                bindCatalogCardClicks(list);
+            }
             more.hidden = !catalogMeta || catalogPage >= catalogMeta.lastPage;
             refreshFocusables(results);
         } catch (error) {
@@ -571,18 +601,71 @@
         }
     }
 
+    function bindCatalogCardClicks(root) {
+        Array.from(root.querySelectorAll("[data-content-id]")).forEach(function (card) {
+            card.addEventListener("click", function () {
+                if (card.dataset.contentId) openContent(card.dataset.contentId);
+            });
+        });
+    }
+
     function bindCatalogFilters() {
-        Array.from(app.querySelectorAll(".catalog-filter")).forEach(function (button) {
+        Array.from(app.querySelectorAll(".nh-cat-type")).forEach(function (button) {
             button.addEventListener("click", function () {
-                Array.from(app.querySelectorAll(".catalog-filter")).forEach(function (candidate) {
+                Array.from(app.querySelectorAll(".nh-cat-type")).forEach(function (candidate) {
                     candidate.classList.toggle("active", candidate === button);
+                    candidate.setAttribute("aria-pressed", candidate === button ? "true" : "false");
                 });
                 catalogType = button.dataset.type || "";
                 loadCatalog(true);
             });
         });
-        document.getElementById("catalog-genre").addEventListener("change", function () { loadCatalog(true); });
+        document.getElementById("catalog-search").addEventListener("input", function (event) {
+            clearTimeout(window.catalogSearchTimer);
+            window.catalogSearchTimer = setTimeout(async function () {
+                if (!event.target.value.trim()) {
+                    loadCatalog(true);
+                    return;
+                }
+                const results = document.getElementById("catalog-results");
+                results.innerHTML = '<div class="search-empty"><h2>Recherche…</h2></div>';
+                try {
+                    const data = await NakaApi.search(event.target.value.trim());
+                    const items = Array.isArray(data) ? data : (data.data || data.items || data.results || []);
+                    document.getElementById("catalog-count").textContent = items.length.toLocaleString("fr-FR");
+                    results.innerHTML = catalogView === "grid" ? '<div class="catalog-grid"></div>' : '<ol class="nh-cat-results"></ol>';
+                    const renderRoot = results.firstElementChild;
+                    renderRoot.insertAdjacentHTML("beforeend", items.map(function (item) {
+                        const image = posterUrl(item);
+                        if (catalogView === "grid") {
+                            return '<button class="catalog-card" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
+                                '<span class="catalog-card-art">' + (image ? '<img src="' + escapeHtml(image) + '" alt="" loading="lazy">' : "") + '</span>' +
+                                '<strong>' + escapeHtml(itemTitle(item)) + '</strong><span>' + (item.mediaType === "tv" ? "Série" : "Film") + '</span></button>';
+                        }
+                        return '<li class="nh-cat-row" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
+                            '<button class="nh-cat-row-poster" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
+                            (image ? '<img src="' + escapeHtml(image) + '" alt="" loading="lazy">' : "") + '</button>' +
+                            '<div class="nh-cat-row-body"><button class="nh-cat-row-title" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
+                            escapeHtml(itemTitle(item)) + '</button><p>' + (item.mediaType === "tv" ? "Série" : "Film") + '</p></div>' +
+                            '<div class="nh-cat-row-actions"><button class="nh-cat-row-open" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">ⓘ</button></div></li>';
+                    }).join(""));
+                    bindCatalogCardClicks(renderRoot);
+                } catch (error) {
+                    results.innerHTML = '<div class="search-empty"><h2>' + escapeHtml(error.message) + '</h2></div>';
+                }
+            }, 350);
+        });
         document.getElementById("catalog-sort").addEventListener("change", function () { loadCatalog(true); });
+        Array.from(app.querySelectorAll("[data-catalog-view]")).forEach(function (button) {
+            button.addEventListener("click", function () {
+                catalogView = button.dataset.catalogView;
+                Array.from(app.querySelectorAll("[data-catalog-view]")).forEach(function (candidate) {
+                    candidate.classList.toggle("active", candidate === button);
+                    candidate.setAttribute("aria-pressed", candidate === button ? "true" : "false");
+                });
+                loadCatalog(true);
+            });
+        });
         document.getElementById("catalog-more").addEventListener("click", function () {
             catalogPage += 1;
             loadCatalog(false);
@@ -595,16 +678,56 @@
         route = "catalog";
         app.innerHTML =
             '<section class="naka-catalog">' + sharedNavbar("catalog") +
-            '<main class="catalog-page"><div class="catalog-heading"><p>Explorer</p><h1>Catalogue</h1></div>' +
-            '<div class="catalog-filters"><button class="catalog-filter active" data-type="">Tout</button>' +
-            '<button class="catalog-filter" data-type="movie">Films</button>' +
-            '<button class="catalog-filter" data-type="tv">Séries</button>' +
-            '<div class="catalog-genre-wrap"><select id="catalog-genre" aria-label="Genre"><option value="">Tous les genres</option></select></div>' +
-            '<select id="catalog-sort" aria-label="Tri"><option value="">Ajouts récents</option><option value="popular">Les plus populaires</option><option value="rated">Les mieux notés</option></select></div>' +
+            '<main class="catalog-page-real"><nav class="nh-crumbs-real"><button id="catalog-crumb-home">Accueil</button><span>›</span><strong>Catalogue</strong></nav>' +
+            '<section class="catalog-doors-real"><div class="catalog-section-head-real"><div><h1>Catalogue</h1><p>13 338 titres. Partez d’une envie ou affinez avec les filtres.</p></div></div>' +
+            '<div class="catalog-door-rail-real">' +
+            '<button class="catalog-door-real" data-door-type="horror"><strong>Frissons</strong><span>Horreur et thrillers</span></button>' +
+            '<button class="catalog-door-real" data-door-genre="35"><strong>Pour rire</strong><span>Comédies et séries légères</span></button>' +
+            '<button class="catalog-door-real" data-door-sort="rated"><strong>Les mieux notés</strong><span>Note 8,5 et plus</span></button>' +
+            '<button class="catalog-door-real" data-door-type="tv"><strong>Séries à suivre</strong><span>Un épisode par soir</span></button>' +
+            '<button class="catalog-door-real" data-door-period="before1990"><strong>Les classiques</strong><span>Avant 1990</span></button>' +
+            '<button class="catalog-door-real" data-door-genre="16"><strong>Animation</strong><span>Pour tous les âges</span></button>' +
+            '</div></section>' +
+            '<div class="catalog-split-real"><aside class="catalog-aside-real"><div class="catalog-aside-head-real">' +
+            '<label class="catalog-search-real"><span aria-hidden="true">⌕</span><input id="catalog-search" type="search" placeholder="Titre, acteur…" aria-label="Rechercher dans le catalogue"></label>' +
+            '<div class="catalog-type-real"><button class="nh-cat-type active" data-type="" aria-pressed="true">Tout</button><button class="nh-cat-type" data-type="movie" aria-pressed="false">Films</button><button class="nh-cat-type" data-type="tv" aria-pressed="false">Séries</button></div></div>' +
+            '<div class="catalog-aside-body-real">' +
+            '<section class="catalog-filter-group-real is-open"><button class="catalog-filter-head-real" type="button"><strong>Genres</strong><span>⌄</span></button>' +
+            '<div id="catalog-genre-pills" class="catalog-genre-pills-real"></div></section>' +
+            '<section class="catalog-filter-group-real"><button class="catalog-filter-head-real" type="button"><strong>Sous genres</strong><span>⌄</span></button></section>' +
+            '<section class="catalog-filter-group-real"><button class="catalog-filter-head-real" type="button"><strong>Diffuseur</strong><span>⌄</span></button></section>' +
+            '<section class="catalog-filter-group-real"><button class="catalog-filter-head-real" type="button"><strong>Récompenses</strong><span>⌄</span></button></section>' +
+            '<section class="catalog-filter-group-real"><button class="catalog-filter-head-real" type="button"><strong>Note minimale</strong><span>⌄</span></button></section>' +
+            '<section class="catalog-filter-group-real"><button class="catalog-filter-head-real" type="button"><strong>Période</strong><span>⌄</span></button></section>' +
+            '<button class="catalog-random-real"><span>↻</span><span><strong>Naka choisit</strong><small>Un titre au hasard dans vos filtres</small></span></button>' +
+            '</div></aside>' +
+            '<section class="catalog-main-real"><div class="catalog-toolbar-real">' +
+            '<p><strong id="catalog-count">13 338</strong> titres</p>' +
+            '<select id="catalog-sort" aria-label="Trier"><option value="">Trier : Ajout récent</option><option value="popular">Les plus populaires</option><option value="rated">Les mieux notés</option></select>' +
+            '<div class="catalog-view-real"><button class="active" data-catalog-view="list" aria-label="Liste" aria-pressed="true">☰</button><button data-catalog-view="grid" aria-label="Grille" aria-pressed="false">▦</button></div></div>' +
+            '<input id="catalog-genre" type="hidden" value="">' +
             '<div id="catalog-results" class="catalog-results"><div class="search-empty"><h2>Chargement du catalogue…</h2></div></div>' +
-            '<button id="catalog-more" class="catalog-more" hidden>Afficher plus</button></main></section>';
+            '<button id="catalog-more" class="catalog-more" hidden>Afficher plus</button></section></div></main></section>';
         bindSharedNavbar();
         bindCatalogFilters();
+        document.getElementById("catalog-crumb-home").addEventListener("click", renderDiscover);
+        Array.from(app.querySelectorAll(".catalog-filter-head-real")).forEach(function (button) {
+            button.addEventListener("click", function () {
+                const group = button.closest(".catalog-filter-group-real");
+                group.classList.toggle("is-open");
+            });
+        });
+        Array.from(app.querySelectorAll(".catalog-door-real")).forEach(function (door) {
+            door.addEventListener("click", function () {
+                if (door.dataset.doorGenre) {
+                    document.getElementById("catalog-genre").value = door.dataset.doorGenre;
+                }
+                if (door.dataset.doorType) catalogType = door.dataset.doorType;
+                if (door.dataset.doorSort) document.getElementById("catalog-sort").value = door.dataset.doorSort;
+                loadCatalog(true);
+                document.getElementById("catalog-results").scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+        });
         loadGenres();
         loadCatalog(true);
         refreshFocusables(app);
