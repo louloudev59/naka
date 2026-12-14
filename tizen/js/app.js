@@ -715,48 +715,6 @@
      panel.hidden = !panel.hidden;
      this.classList.toggle("is-active", !panel.hidden);
         });
-        document.getElementById("player-audio-setting").addEventListener("click", function () {
-            const source = window.__NakaSource || {};
-            const tracks = source.audioTracks && source.audioTracks.length
-                ? source.audioTracks
-                : (content.audioLanguages || []).map(function (lang) {
-                    return { lang: lang, label: lang === "fr" ? "Français" : (lang === "en" ? "English" : lang), default: lang === "fr" };
-                });
-            openSimpleSettingsList("Piste audio", tracks.map(function (track, index) {
-                return {
-                    label: track.label || track.lang || "Audio",
-                    active: !!track.default,
-                    select: function () {
-                        document.getElementById("player-audio-value").textContent = track.label || track.lang || "Audio";
-                        const hls = window.NakaHls;
-                        if (hls && hls.audioTracks && hls.audioTracks.length && hls.audioTrack !== index) {
-                            hls.audioTrack = index;
-                        }
-                    }
-                };
-            }));
-        });
-        document.getElementById("player-subtitle-setting").addEventListener("click", function () {
-            const source = window.__NakaSource || {};
-            const items = [{ label: "Désactivés", active: false, select: function () {
-                Array.from(document.querySelectorAll("#naka-player track")).forEach(function (track) { track.track.mode = "disabled"; });
-                document.getElementById("player-subtitle-value").textContent = "Désactivés";
-            } }];
-            (source.subtitles || []).forEach(function (subtitle, subtitleIndex) {
-                items.push({
-                    label: subtitle.label || subtitle.lang || "Sous-titres",
-                    active: !!subtitle.default && !subtitle.forced,
-                    select: function () {
-                        const tracks = document.querySelectorAll("#naka-player track");
-                        Array.from(tracks).forEach(function (track, index) {
-                            track.track.mode = index === subtitleIndex ? "showing" : "disabled";
-                        });
-                        document.getElementById("player-subtitle-value").textContent = subtitle.label || subtitle.lang || "Sous-titres";
-                    }
-                });
-            });
-            openSimpleSettingsList("Sous-titres", items);
-        });
         if (window.lucide) {
             window.lucide.createIcons({
                 icons: window.lucide.icons,
@@ -981,9 +939,10 @@
                     '<button type="button" class="nk-player-settings-back" id="player-settings-back"><span>‹</span>' +
                     escapeHtml(title) + '</button>' +
                     items.map(function (item, index) {
-                        return '<button type="button" class="nk-player-settings-option' + (item.active ? " active" : "") + '" data-setting-index="' + index + '">' +
+                        const active = typeof item.active === "function" ? item.active() : !!item.active;
+                        return '<button type="button" class="nk-player-settings-option' + (active ? " active" : "") + '" data-setting-index="' + index + '">' +
                             '<span>' + escapeHtml(item.label) + '</span>' +
-                            (item.active ? '<span aria-hidden="true">✓</span>' : "") +
+                            (active ? '<span aria-hidden="true">✓</span>' : "") +
                             '</button>';
                     }).join("");
                 document.getElementById("player-settings-back").addEventListener("click", function () {
@@ -998,12 +957,17 @@
             }
 
             const audioTracks = source.audioTracks || content.audioLanguages || [];
-            const audioItems = audioTracks.map(function (track) {
+            let selectedAudio = audioTracks.findIndex(function (track) {
+                return typeof track === "object" ? !!track.default : track === "fr";
+            });
+            if (selectedAudio < 0 && audioTracks.length) selectedAudio = 0;
+            const audioItems = audioTracks.map(function (track, audioIndex) {
                 const label = typeof track === "string" ? track : (track.label || track.lang || "Audio");
                 return {
                     label: label,
-                    active: typeof track === "object" ? !!track.default : label === "fr",
+                    active: function () { return selectedAudio === audioIndex; },
                     select: function () {
+                        selectedAudio = audioIndex;
                         const hls = window.NakaHls;
                         if (hls && hls.audioTracks && hls.audioTracks.length) {
                             const index = hls.audioTracks.findIndex(function (hlsTrack) {
@@ -1040,11 +1004,15 @@
                 openSettingsList("Piste audio", audioItems);
             });
 
+            let selectedSubtitle = (source.subtitles || []).findIndex(function (subtitle) {
+                return subtitle.default && !subtitle.forced;
+            });
             const subtitleItems = [
                 {
                     label: "Désactivés",
-                    active: true,
+                    active: function () { return selectedSubtitle === -1; },
                     select: function () {
+                        selectedSubtitle = -1;
                         for (let index = 0; index < video.textTracks.length; index += 1) video.textTracks[index].mode = "disabled";
                         document.getElementById("player-subtitle-value").textContent = "Désactivés";
                         settingsList.hidden = true;
@@ -1054,8 +1022,9 @@
             ].concat((source.subtitles || []).map(function (subtitle, subtitleIndex) {
                 return {
                     label: subtitle.label || subtitle.lang || "Sous-titres",
-                    active: !!subtitle.default,
+                    active: function () { return selectedSubtitle === subtitleIndex; },
                     select: function () {
+                        selectedSubtitle = subtitleIndex;
                         for (let index = 0; index < video.textTracks.length; index += 1) {
                             video.textTracks[index].mode = index === subtitleIndex ? "showing" : "disabled";
                         }
