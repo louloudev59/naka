@@ -32,6 +32,13 @@
         if (!settings.skipProfile && profile && profile.id) {
             headers["X-Profile-Id"] = String(profile.id);
         }
+        if (window.console && console.debug) {
+            console.debug("[Naka] requête", settings.method || "GET", path, {
+                authenticated: !!(auth && auth.accessToken),
+                profileId: profile && profile.id ? String(profile.id) : null,
+                body: settings.body === undefined ? undefined : settings.body
+            });
+        }
 
         const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
         const timeout = setTimeout(function () {
@@ -44,6 +51,7 @@
                 method: settings.method || "GET",
                 headers: headers,
                 body: settings.body === undefined ? undefined : JSON.stringify(settings.body),
+                cache: settings.cache || "default",
                 signal: controller ? controller.signal : undefined
             });
         } catch (error) {
@@ -118,9 +126,26 @@
         addToList(id) { return request("/playlist", { method: "POST", body: { contentId: id } }); },
         removeFromList(id) { return request("/playlist/" + encodeURIComponent(id), { method: "DELETE" }); },
         setWatched(id, watched) { return request("/history/watched", { method: "PUT", body: { contentId: id, watched: !!watched } }); },
-        userReactions() { return request("/browse/contents/user-reactions"); },
-        react(id, type) { return request("/browse/contents/" + encodeURIComponent(id) + "/react", { method: "POST", body: { type: type } }); },
-        unreact(id) { return request("/browse/contents/" + encodeURIComponent(id) + "/react", { method: "DELETE" }); },
+        userReactions() { return request("/browse/contents/user-reactions", { cache: "no-store" }); },
+        react(id, type) {
+            return request("/browse/contents/" + encodeURIComponent(id) + "/react", {
+                method: "POST",
+                body: { type: type },
+                cache: "no-store"
+            }).then(function (data) {
+                console.info("[Naka] réaction enregistrée", { contentId: id, type: type, response: data });
+                return data;
+            });
+        },
+        unreact(id) {
+            return request("/browse/contents/" + encodeURIComponent(id) + "/react", {
+                method: "DELETE",
+                cache: "no-store"
+            }).then(function (data) {
+                console.info("[Naka] réaction retirée", { contentId: id, response: data });
+                return data;
+            });
+        },
         videos(id, language) { return request("/browse/" + encodeURIComponent(id) + "/videos" + (language ? "?language=" + encodeURIComponent(language) : "")); },
         streamingSource(id, params) {
             const query = params ? "?" + new URLSearchParams(params).toString() : "";

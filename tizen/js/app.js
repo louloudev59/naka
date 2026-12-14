@@ -498,13 +498,37 @@
      }) : [];
      const state = {
          listIds: new Set(listItems.map(function (item) { return String(item.id || item.contentId); })),
-         reactions: (results[4] && (results[4].reactions || results[4].items || results[4])) || {},
-         watched: new Set(watchedItems.map(function (item) { return String(item.id || item.contentId || item.content_id); }))
+         reactions: (results[4] && results[4].reactions) || {},
+         watched: new Set(watchedItems.map(function (item) { return String(item.id || item.contentId || item.content_id); })),
+         likeCount: reactionCount(results[0])
      };
      renderContent(results[0], results[1], results[2], state);
         } catch (error) {
      alert(error.message);
  }
+    }
+
+    function reactionCount(value) {
+        const source = value && (value.content || value.data || value);
+        const candidates = [
+            source && source.likeCount,
+            source && source.likesCount,
+            source && source.like_count,
+            source && source.likes,
+            source && source.reactions && source.reactions.like,
+            source && source.reactions && source.reactions.likes,
+            source && source.reactionCounts && source.reactionCounts.like,
+            source && source.reactionCounts && source.reactionCounts.likes,
+            source && source.reaction_counts && source.reaction_counts.like,
+            source && source.reaction_counts && source.reaction_counts.likes,
+            source && source.likeTotal,
+            source && source.totalLikes
+        ];
+        for (let index = 0; index < candidates.length; index += 1) {
+            const number = Number(candidates[index]);
+            if (Number.isFinite(number) && number >= 0) return number;
+        }
+        return null;
     }
 
     function ficheRuntime(minutes) {
@@ -625,7 +649,8 @@
         const similarItems = similar
      ? (Array.isArray(similar) ? similar : (similar.items || similar.results || similar.data || []))
      : [];
-        const likeCount = Number(content.likeCount || content.likes || 0);
+        const likeCountValue = state.likeCount !== undefined ? state.likeCount : reactionCount(content);
+        const likeCount = likeCountValue === null ? null : Number(likeCountValue);
         const contentKey = String(content.id);
 
         const chevronSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>';
@@ -686,6 +711,7 @@
         const inList = state.listIds.has(contentKey);
         const isWatched = state.watched.has(contentKey);
         const reaction = state.reactions[contentKey] || state.reactions[content.id] || null;
+        const reactionCountValue = reactionCount(content);
 
  app.innerHTML =
      '<div class="nh-fiche-screen">' + sharedNavbar("") +
@@ -725,7 +751,7 @@
      '<button type="button" class="nh-btn nh-btn-card nh-48 nh-fiche-act" id="detail-watched" aria-pressed="' + isWatched + '" title="' + (isWatched ? "Retirer des titres vus" : "Marquer comme vu") + '"><i data-lucide="check"></i>Déjà vu</button>' +
      '<div class="nh-fiche-thumbs" role="group" aria-label="Votre avis">' +
      '<button type="button" class="nh-fiche-thumb" id="detail-like" aria-pressed="' + (reaction === "like") + '" aria-label="J\'aime"><i data-lucide="thumbs-up"></i>' +
-     (likeCount ? '<span class="nh-tnum">' + likeCount + '</span>' : "") + '</button>' +
+     (likeCount !== null && Number.isFinite(likeCount) ? '<span class="nh-tnum" id="detail-like-count">' + likeCount.toLocaleString("fr-FR") + '</span>' : "") + '</button>' +
             '<button type="button" class="nh-fiche-thumb" id="detail-dislike" aria-pressed="' + (reaction === "dislike") + '" aria-label="Je n\'aime pas"><i data-lucide="thumbs-down"></i></button>' +
      '</div>' +
      '<button type="button" class="nh-btn nh-btn-card nh-48 nh-fiche-act" id="detail-trailer"><i data-lucide="clapperboard"></i>Bande annonce</button>' +
@@ -859,6 +885,7 @@
             const next = current === type ? null : type;
      const like = document.getElementById("detail-like");
             const dislike = document.getElementById("detail-dislike");
+     console.info("[Naka] clic réaction", { contentId: content.id, current: current, next: next });
      function paint(value) {
   like.setAttribute("aria-pressed", String(value === "like"));
   dislike.setAttribute("aria-pressed", String(value === "dislike"));
@@ -867,14 +894,24 @@
             if (next) state.reactions[contentKey] = next;
      else delete state.reactions[contentKey];
      try {
-  if (next) await NakaApi.react(content.id, next);
-         else await NakaApi.unreact(content.id);
+  const response = next ? await NakaApi.react(content.id, next) : await NakaApi.unreact(content.id);
+  const refreshed = await NakaApi.show(content.id);
+  const returnedCount = reactionCount(response) !== null ? reactionCount(response) : reactionCount(refreshed);
+  if (returnedCount !== null) {
+      state.likeCount = returnedCount;
+      const count = document.getElementById("detail-like-count");
+      if (count) count.textContent = returnedCount.toLocaleString("fr-FR");
+  }
+  const reactions = await NakaApi.userReactions();
+  state.reactions = (reactions && reactions.reactions) || state.reactions;
+  ficheToast(next === "like" ? "J’aime enregistré" : next === "dislike" ? "Avis enregistré" : "Réaction retirée");
      } catch (error) {
+  console.error("[Naka] échec réaction", { contentId: content.id, type: next, status: error.status, body: error.body, message: error.message });
   if (!next && error.status === 404) return;
          if (current) state.reactions[contentKey] = current;
          else delete state.reactions[contentKey];
   paint(current);
-         ficheToast("Action impossible. Réessayez.");
+         ficheToast("Action impossible : " + (error.message || "réessayez"));
      }
         }
 
