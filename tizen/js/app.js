@@ -653,42 +653,67 @@
 
     async function playContent(content, seasonNumber, episodeNumber) {
         route = "player";
+ const chevron = '<i data-lucide="chevron-right" class="nk-sp-chev"></i>';
         app.innerHTML =
-            '<section class="nk-player-screen"><video id="naka-player" autoplay playsinline></video>' +
-            '<div class="nk-player-captions"></div>' +
-            '<div class="nk-player-controls">' +
-            '<div class="nk-player-top"><button class="nk-player-icon" id="player-back" aria-label="Retour"><i data-lucide="arrow-left"></i></button>' +
-            '<div class="nk-player-title-area"><span id="player-episode-title" class="nk-player-title">' + escapeHtml(itemTitle(content)) + '</span>' +
-            (content.mediaType === "tv" ? '<div class="nk-player-episode"><span>S02E07</span></div>' : "") +
-            '</div>' +
-            '<button class="nk-player-icon" id="player-info" aria-label="Voir la fiche" title="Voir la fiche"><i data-lucide="info"></i></button>' +
-            '<button class="nk-player-icon" id="player-report" aria-label="Signaler un problème" title="Signaler un problème"><i data-lucide="flag"></i></button></div>' +
-            '<div class="nk-player-bottom">' +
-            '<input class="nk-player-seek" id="player-seek" type="range" min="0" max="1000" value="0" aria-label="Progression">' +
-            '<div class="nk-player-bar"><div class="nk-player-bar-left">' +
-            '<button class="nk-player-icon nk-player-play" id="player-play" aria-label="Lecture"><i data-lucide="play"></i></button>' +
-            '<button class="nk-player-icon" id="player-back10" aria-label="Reculer 10 secondes"><i data-lucide="rotate-ccw"></i><span class="seek-label">10</span></button>' +
-            '<button class="nk-player-icon" id="player-forward10" aria-label="Avancer 10 secondes"><i data-lucide="rotate-cw"></i><span class="seek-label">10</span></button>' +
-            '<button class="nk-player-icon" id="player-mute" aria-label="Activer ou couper le son"><i data-lucide="volume-x"></i></button>' +
-            '<span class="nk-player-time" id="player-time">0:00 / 0:00</span></div>' +
-            '<div class="nk-player-bar-right">' +
-            '<button class="nk-player-icon" id="player-settings" aria-label="Paramètres"><i data-lucide="settings"></i></button>' +
-            '<button class="nk-player-icon" id="player-pip" aria-label="Picture-in-Picture"><i data-lucide="picture-in-picture-2"></i></button>' +
-            '<button class="nk-player-icon" id="player-fullscreen" aria-label="Plein écran"><i data-lucide="maximize"></i></button></div></div>' +
-            '<div class="nk-player-settings" id="player-settings-panel" hidden><strong>Paramètres</strong>' +
-            '<div id="player-settings-main">' +
-            '<button type="button" id="player-audio-setting"><span>Piste audio</span><span id="player-audio-value">' +
-            escapeHtml((content.audioLanguages && content.audioLanguages[0]) || "Français") + '</span></button>' +
-            '<button type="button" id="player-subtitle-setting"><span>Sous-titres</span><span id="player-subtitle-value">Désactivés</span></button>' +
-            '<button type="button" id="player-speed-setting"><span>Vitesse de lecture</span><span id="player-speed-value">Normal</span></button>' +
-            '</div><div id="player-settings-list" hidden></div>' +
-            '</div></div></div>' +
-            '<div class="player-message" id="player-message">Chargement de la lecture…</div></section>';
+     '<section class="nk-player-screen nk-player-native">' +
+            '<div class="nk-media-player" id="player-root" data-media-player data-paused data-media-type="video" ' +
+     'role="region" aria-label="Video Player - ' + escapeHtml(itemTitle(content)) + '">' +
+     '<div data-media-provider><video id="naka-player" autoplay playsinline preload="auto"></video></div>' +
+     '<div class="nk-gesture" id="player-gesture"></div>' +
+            '<div class="nk-captions" aria-hidden="false"></div>' +
+     '<div class="nk-controls">' +
+     '<div class="nk-top">' +
+     '<button class="nk-btn" id="player-back" aria-label="Retour"><i data-lucide="arrow-left"></i></button>' +
+     '<div class="nk-title-area"><span id="player-episode-title" class="nk-title">' + escapeHtml(itemTitle(content)) + '</span>' +
+     (content.mediaType === "tv" ? '<div class="nk-player-episode nk-episode-badge"><span></span></div>' : "") +
+     '</div>' +
+            '<button class="nk-btn" id="player-info" aria-label="Voir la fiche" title="Voir la fiche" style="margin-right:4px"><i data-lucide="info"></i></button>' +
+     '<button class="nk-btn" id="player-report" aria-label="Signaler un problème" title="Signaler un problème" style="margin-right:4px"><i data-lucide="flag"></i></button>' +
+     '</div>' +
+     '<div class="nk-bottom">' +
+            '<div class="nk-seek" id="player-seek" role="slider" tabindex="0" aria-label="Progression" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
+     '<div class="nk-seek-track"><div class="nk-seek-buffer"></div><div class="nk-seek-fill"></div></div>' +
+     '<div class="nk-seek-thumb"></div>' +
+     '<div class="nk-seek-preview"><div class="nk-seek-value" id="player-seek-value">0:00</div></div>' +
+     '</div>' +
+     '<div class="nk-bar"><div class="nk-bar-left">' +
+     '<button class="nk-btn nk-btn-play" id="player-play" aria-label="Lecture"><i data-lucide="play"></i></button>' +
+            '<button class="nk-btn" id="player-back10" aria-label="Reculer 10s"><i data-lucide="rotate-ccw"></i></button>' +
+     '<button class="nk-btn" id="player-forward10" aria-label="Avancer 10s"><i data-lucide="rotate-cw"></i></button>' +
+     '<div class="nk-vol">' +
+     '<button class="nk-btn" id="player-mute" aria-label="Couper le son"><i data-lucide="volume-2"></i></button>' +
+     '<div class="nk-vol-slider-wrap"><div class="nk-vol-slider" id="player-volume" role="slider" aria-label="Volume" ' +
+     'aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" style="--slider-fill:100%">' +
+            '<div class="nk-vol-track"><div class="nk-vol-fill"></div></div><div class="nk-vol-thumb"></div></div></div>' +
+     '</div>' +
+     '<span class="nk-time" id="player-time">0:00<span class="nk-time-sep">/</span>0:00</span>' +
+     '</div>' +
+     '<div class="nk-bar-right">' +
+     '<div class="nk-dropdown-anchor">' +
+     '<button class="nk-btn" id="player-settings" aria-label="Paramètres"><i data-lucide="settings"></i><span class="nk-indicator"></span></button>' +
+     '<div class="nk-dropdown nk-settings-panel nk-dropdown-up" id="player-settings-panel" hidden>' +
+            '<div class="nk-sp-main" id="player-settings-main">' +
+     '<div class="nk-sp-header">Paramètres</div>' +
+     '<button type="button" class="nk-sp-row" id="player-audio-setting"><span class="nk-sp-label">Piste audio</span>' +
+     '<span class="nk-sp-value" id="player-audio-value">' +
+     escapeHtml((content.audioLanguages && content.audioLanguages[0]) || "Français") + '</span>' + chevron + '</button>' +
+     '<button type="button" class="nk-sp-row" id="player-subtitle-setting"><span class="nk-sp-label">Sous-titres</span>' +
+     '<span class="nk-sp-value" id="player-subtitle-value">Désactivés</span>' + chevron + '</button>' +
+     '<button type="button" class="nk-sp-row" id="player-speed-setting"><span class="nk-sp-label">Vitesse de lecture</span>' +
+     '<span class="nk-sp-value" id="player-speed-value">Normal</span>' + chevron + '</button>' +
+     '</div><div class="nk-sp-list" id="player-settings-list" hidden></div>' +
+     '</div></div>' +
+     '<button class="nk-btn" id="player-pip" aria-label="Picture-in-Picture"><i data-lucide="picture-in-picture-2"></i></button>' +
+     '<button class="nk-btn" id="player-fullscreen" aria-label="Plein écran"><i data-lucide="maximize"></i></button>' +
+     '</div></div></div></div>' +
+     '<div class="player-message" id="player-message">Chargement de la lecture…</div>' +
+     '</div></section>';
         document.getElementById("player-back").addEventListener("click", function () { renderContent(content); });
         document.getElementById("player-info").addEventListener("click", function () { renderContent(content); });
         document.getElementById("player-settings").addEventListener("click", function () {
-            const panel = document.getElementById("player-settings-panel");
-            panel.hidden = !panel.hidden;
+     const panel = document.getElementById("player-settings-panel");
+     panel.hidden = !panel.hidden;
+     this.classList.toggle("is-active", !panel.hidden);
         });
         document.getElementById("player-audio-setting").addEventListener("click", function () {
             const source = window.__NakaSource || {};
@@ -848,16 +873,81 @@
                     String(seconds).padStart(2, "0");
             }
 
-            video.addEventListener("timeupdate", function () {
-                if (video.duration) seek.value = String(Math.round(video.currentTime / video.duration * 1000));
-                time.textContent = formatTime(video.currentTime) + " / " + formatTime(video.duration);
-                playButton.innerHTML = '<i data-lucide="' + (video.paused ? "play" : "pause") + '"></i>';
-                playButton.setAttribute("aria-label", video.paused ? "Lecture" : "Pause");
-                if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
-            });
-            seek.addEventListener("input", function () {
-                if (video.duration) video.currentTime = Number(seek.value) / 1000 * video.duration;
-            });
+     const playerRoot = document.getElementById("player-root");
+            const seekValue = document.getElementById("player-seek-value");
+     const volume = document.getElementById("player-volume");
+
+     function renderIcons() {
+         if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+     }
+
+     function updateProgress() {
+  const duration = video.duration;
+  const percent = duration ? video.currentTime / duration * 100 : 0;
+  seek.style.setProperty("--slider-fill", percent.toFixed(3) + "%");
+         seek.setAttribute("aria-valuenow", String(Math.round(percent)));
+         if (duration && video.buffered.length) {
+      const buffered = video.buffered.end(video.buffered.length - 1);
+      seek.style.setProperty("--slider-progress", (buffered / duration * 100).toFixed(3) + "%");
+         }
+         time.innerHTML = formatTime(video.currentTime) + '<span class="nk-time-sep">/</span>' + formatTime(duration);
+     }
+
+     function updatePlayState() {
+  const paused = video.paused;
+         playerRoot.toggleAttribute("data-paused", paused);
+         playerRoot.toggleAttribute("data-playing", !paused);
+  playButton.innerHTML = '<i data-lucide="' + (paused ? "play" : "pause") + '"></i>';
+         playButton.setAttribute("aria-label", paused ? "Lecture" : "Pause");
+         renderIcons();
+  if (paused) showControls();
+     }
+
+     function updateVolume() {
+         const level = video.muted ? 0 : video.volume;
+         volume.style.setProperty("--slider-fill", Math.round(level * 100) + "%");
+  volume.setAttribute("aria-valuenow", String(Math.round(level * 100)));
+  mute.innerHTML = '<i data-lucide="' + (level === 0 ? "volume-x" : (level < 0.5 ? "volume-1" : "volume-2")) + '"></i>';
+         mute.setAttribute("aria-label", level === 0 ? "Activer le son" : "Couper le son");
+         renderIcons();
+     }
+
+     function seekRatio(event) {
+         const rect = seek.getBoundingClientRect();
+  return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+     }
+
+     video.addEventListener("timeupdate", updateProgress);
+     video.addEventListener("progress", updateProgress);
+     video.addEventListener("durationchange", updateProgress);
+     video.addEventListener("play", updatePlayState);
+     video.addEventListener("pause", updatePlayState);
+     video.addEventListener("volumechange", updateVolume);
+
+     seek.addEventListener("mousemove", function (event) {
+  const ratio = seekRatio(event);
+  seek.style.setProperty("--slider-pointer", (ratio * 100).toFixed(3) + "%");
+         seekValue.textContent = formatTime(ratio * (video.duration || 0));
+     });
+     seek.addEventListener("click", function (event) {
+         if (video.duration) video.currentTime = seekRatio(event) * video.duration;
+     });
+     seek.addEventListener("keydown", function (event) {
+         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+         event.preventDefault();
+         event.stopPropagation();
+         const delta = event.key === "ArrowRight" ? 10 : -10;
+         video.currentTime = Math.min(video.duration || 0, Math.max(0, video.currentTime + delta));
+     });
+     volume.addEventListener("click", function (event) {
+  const rect = volume.getBoundingClientRect();
+  video.volume = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+  video.muted = video.volume === 0;
+     });
+     document.getElementById("player-gesture").addEventListener("click", function () {
+  if (video.paused) video.play().catch(function () {});
+  else video.pause();
+     });
             playButton.addEventListener("click", function () {
                 if (video.paused) video.play().catch(function () {});
                 else video.pause();
@@ -868,11 +958,10 @@
             document.getElementById("player-forward10").addEventListener("click", function () {
                 video.currentTime = Math.min(video.duration || video.currentTime + 10, video.currentTime + 10);
             });
-            mute.addEventListener("click", function () {
-                video.muted = !video.muted;
-                mute.innerHTML = '<i data-lucide="' + (video.muted ? "volume-x" : "volume-2") + '"></i>';
-                if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
-            });
+     mute.addEventListener("click", function () {
+         video.muted = !video.muted;
+         if (!video.muted && video.volume === 0) video.volume = 1;
+     });
             document.getElementById("player-fullscreen").addEventListener("click", function () {
                 const screen = document.querySelector(".nk-player-screen");
                 if (document.fullscreenElement) document.exitFullscreen();
@@ -987,18 +1076,20 @@
                     video.playbackRate === 1 ? "Normal" : video.playbackRate + "x";
             });
 
-            const controls = document.querySelector(".nk-player-controls");
-            let controlsTimer = null;
-            function showControls() {
-                if (!controls) return;
-                controls.classList.remove("is-hidden");
-                clearTimeout(controlsTimer);
-                controlsTimer = setTimeout(function () {
-                    if (!document.activeElement || !controls.contains(document.activeElement)) {
-                        controls.classList.add("is-hidden");
-                    }
-                }, 5000);
+            const controls = document.querySelector(".nk-controls");
+     let controlsTimer = null;
+     function showControls() {
+         if (!controls) return;
+         controls.classList.remove("is-hidden");
+  clearTimeout(controlsTimer);
+         controlsTimer = setTimeout(function () {
+      const panel = document.getElementById("player-settings-panel");
+      if (video.paused || (panel && !panel.hidden)) return;
+      controls.classList.add("is-hidden");
+         }, 5000);
             }
+     updatePlayState();
+     updateVolume();
             document.querySelector(".nk-player-screen").addEventListener("mousemove", showControls);
             document.querySelector(".nk-player-screen").addEventListener("keydown", showControls);
             showControls();
