@@ -114,6 +114,14 @@
         credits(id) { return request("/browse/" + encodeURIComponent(id) + "/credits"); },
         similar(id) { return request("/browse/" + encodeURIComponent(id) + "/similar"); },
         search(query) { return request("/browse/search?q=" + encodeURIComponent(query)); },
+        playlist() { return request("/playlist"); },
+        addToList(id) { return request("/playlist", { method: "POST", body: { contentId: id } }); },
+        removeFromList(id) { return request("/playlist/" + encodeURIComponent(id), { method: "DELETE" }); },
+        setWatched(id, watched) { return request("/history/watched", { method: "PUT", body: { contentId: id, watched: !!watched } }); },
+        userReactions() { return request("/browse/contents/user-reactions"); },
+        react(id, type) { return request("/browse/contents/" + encodeURIComponent(id) + "/react", { method: "POST", body: { type: type } }); },
+        unreact(id) { return request("/browse/contents/" + encodeURIComponent(id) + "/react", { method: "DELETE" }); },
+        videos(id, language) { return request("/browse/" + encodeURIComponent(id) + "/videos" + (language ? "?language=" + encodeURIComponent(language) : "")); },
         streamingSource(id, params) {
             const query = params ? "?" + new URLSearchParams(params).toString() : "";
             return request("/streaming/source/" + encodeURIComponent(id) + query);

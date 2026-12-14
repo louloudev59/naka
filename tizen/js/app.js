@@ -480,140 +480,455 @@
 
     async function openContent(id) {
         try {
-            const content = await NakaApi.show(id);
-            let credits = null;
-            let similar = null;
-            try { credits = await NakaApi.credits(id); } catch (_) {}
-            try { similar = await NakaApi.similar(id); } catch (_) {}
-            renderContent(content, credits, similar);
+     const results = await Promise.all([
+         NakaApi.show(id),
+         NakaApi.credits(id).catch(function () { return null; }),
+  NakaApi.similar(id).catch(function () { return null; }),
+         NakaApi.playlist().catch(function () { return null; }),
+  NakaApi.userReactions().catch(function () { return null; }),
+         NakaApi.history().catch(function () { return null; })
+     ]);
+     const listItems = results[3] && Array.isArray(results[3].items) ? results[3].items : [];
+     const historyData = results[5];
+     const historyItems = Array.isArray(historyData)
+         ? historyData
+         : (historyData && (historyData.items || historyData.history || historyData.results || []));
+     const watchedItems = Array.isArray(historyItems) ? historyItems.filter(function (item) {
+         return item && (item.watched === true || item.isWatched === true || item.completed === true || item.status === "watched");
+     }) : [];
+     const state = {
+         listIds: new Set(listItems.map(function (item) { return String(item.id || item.contentId); })),
+         reactions: (results[4] && (results[4].reactions || results[4].items || results[4])) || {},
+         watched: new Set(watchedItems.map(function (item) { return String(item.id || item.contentId || item.content_id); }))
+     };
+     renderContent(results[0], results[1], results[2], state);
         } catch (error) {
-            alert(error.message);
-        }
+     alert(error.message);
+ }
     }
 
-    function renderContent(content, credits, similar) {
+    function ficheRuntime(minutes) {
+        if (!minutes) return "";
+        if (minutes < 60) return minutes + " min";
+        return Math.floor(minutes / 60) + "h" + (minutes % 60 ? String(minutes % 60).padStart(2, "0") : "");
+    }
+
+    function ficheAge(value) {
+        if (value === null || value === undefined || value === "") return null;
+        const age = Number(value);
+        return Number.isFinite(age) && age >= 0 ? age : null;
+    }
+
+    function ficheAgeTitle(age, country) {
+        const countries = {
+     FR: "classification française",
+     DE: "estimation d'après la classification allemande",
+     US: "estimation d'après la classification américaine"
+        };
+        const base = age === 0 ? "Tous publics" : "Déconseillé aux moins de " + age + " ans";
+ return countries[country || ""] ? base + " · " + countries[country] : base;
+    }
+
+    function ficheList(value) {
+        if (!value) return [];
+        if (Array.isArray(value)) {
+     return value.map(function (entry) {
+         return typeof entry === "string" ? entry : (entry && (entry.name || entry.title || entry.label)) || "";
+     }).filter(Boolean);
+ }
+        return [String(value)];
+    }
+
+    function ficheToast(message) {
+        const previous = document.querySelector(".nh-fiche-toast");
+ if (previous) previous.remove();
+ const toast = document.createElement("div");
+ toast.className = "nh-fiche-toast";
+        toast.setAttribute("role", "status");
+ toast.textContent = message;
+        document.body.appendChild(toast);
+        setTimeout(function () { toast.remove(); }, 2600);
+    }
+
+    async function openTrailer(content) {
+        function pickKey(data) {
+     const videos = (data && data.results ? data.results : []).filter(function (video) {
+         return video.site === "YouTube" && video.key;
+     });
+     const chosen = videos.find(function (video) { return video.type === "Trailer" && video.official; }) ||
+  videos.find(function (video) { return video.type === "Trailer"; }) ||
+         videos.find(function (video) { return video.type === "Teaser"; });
+     return chosen ? chosen.key : null;
+        }
+        let key = null;
+        try { key = pickKey(await NakaApi.videos(content.id, "fr-FR")); } catch (_) {}
+        if (!key) {
+     try { key = pickKey(await NakaApi.videos(content.id, "en-US")); } catch (_) {}
+ }
+        if (!key) {
+     ficheToast("Aucune bande annonce disponible.");
+     return;
+        }
+        const returnFocus = document.activeElement;
+        const overlay = document.createElement("div");
+ overlay.className = "nh-trailer";
+        overlay.innerHTML =
+     '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(key) +
+     '?autoplay=1&rel=0&playsinline=1&hl=fr" title="Bande annonce de ' + escapeHtml(itemTitle(content)) +
+     '" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+     '<button type="button" class="nh-trailer-close"><i data-lucide="arrow-left"></i>Retour à la fiche</button>';
+        document.body.appendChild(overlay);
+        if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+ const closeButton = overlay.querySelector(".nh-trailer-close");
+        function close() {
+     window.removeEventListener("keydown", onKey, true);
+     overlay.remove();
+     if (returnFocus && returnFocus.focus) returnFocus.focus();
+ }
+        function onKey(event) {
+     const back = event.key === "Escape" || event.key === "XF86Back" || event.key === "Backspace" || event.keyCode === 10009;
+     const ok = event.key === "Enter" || event.key === "OK";
+     if (!back && !ok) {
+         event.stopImmediatePropagation();
+  event.preventDefault();
+         return;
+            }
+     event.stopImmediatePropagation();
+     event.preventDefault();
+     close();
+        }
+ window.addEventListener("keydown", onKey, true);
+        closeButton.addEventListener("click", close);
+        closeButton.focus();
+    }
+
+    function renderContent(content, credits, similar, state) {
         route = "detail";
+        state = state || { listIds: new Set(), reactions: {}, watched: new Set() };
         app.classList.remove("detail-page");
         app.classList.add("naka-scroll-page");
+
+ const isTv = content.mediaType === "tv";
+        const title = itemTitle(content);
         const backdrop = content.backdropPath
-            ? ("https://image.tmdb.org/t/p/original" + content.backdropPath)
-            : posterUrl(content);
-        const year = content.releaseDate ? content.releaseDate.slice(0, 4) : "";
-        const runtime = content.runtime ? (content.runtime >= 60 ? Math.floor(content.runtime / 60) + "h" + (content.runtime % 60 ? String(content.runtime % 60).padStart(2, "0") : "") : content.runtime + " min") : "";
-        const genres = content.genres ? content.genres.map(function (genre) { return genre.name; }).join(" · ") : "";
-        const creditItems = credits
-            ? (Array.isArray(credits) ? credits : (credits.cast || credits.items || []))
-            : [];
+     ? "https://image.tmdb.org/t/p/original" + content.backdropPath
+     : posterUrl(content);
+        const year = (content.releaseDate || content.firstAirDate || "").slice(0, 4);
+        const runtime = ficheRuntime(content.runtime);
+        const age = ficheAge(content.ageRating);
+        const vote = Number(content.voteAverage);
+        const voteCount = Number(content.voteCount || content.vote_count || 0);
+        const genres = Array.isArray(content.genres) ? content.genres : [];
+        const about = content.about || {};
+        const originalTitle = content.originalTitle || content.original_title || content.originalName || "";
+        const creditItems = credits ? (Array.isArray(credits) ? credits : (credits.cast || credits.items || [])) : [];
         const similarItems = similar
-            ? (Array.isArray(similar) ? similar : (similar.items || similar.results || similar.data || []))
-            : [];
-        const facts = [
-            ["Sortie", year],
-            ["Durée", runtime],
-            ["Audio", content.audioLanguages ? content.audioLanguages.join(", ") : ""],
-            ["Sous-titres", content.subtitleLanguages ? content.subtitleLanguages.join(", ") : ""],
-            ["Lieu de l'action", content.about && content.about.locations ? content.about.locations.join(", ") : ""],
-            ["Récompenses", content.about && content.about.awardDetails ? content.about.awardDetails.join(", ") : ""]
-        ].filter(function (fact) { return fact[1]; });
-        if (content.mediaType === "tv" && content.numberOfSeasons) {
-            facts.unshift(["Saisons", String(content.numberOfSeasons)]);
-            facts.unshift(["Épisodes", String(content.numberOfEpisodes || "")]);
+     ? (Array.isArray(similar) ? similar : (similar.items || similar.results || similar.data || []))
+     : [];
+        const likeCount = Number(content.likeCount || content.likes || 0);
+        const contentKey = String(content.id);
+
+        const chevronSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>';
+
+        function railHead(id, label) {
+     return '<div class="nh-sechead"><div style="min-width:0px"><h2 id="' + id + '" class="nh-h2">' + label + '</h2></div>' +
+         '<div class="nh-sechead-end"><div class="nh-rail-arrows">' +
+         '<button type="button" class="nh-ico nh-36 nh-rail-arrow" data-rail-scroll="-1" aria-label="Défiler vers la gauche"><i data-lucide="chevron-left"></i></button>' +
+         '<button type="button" class="nh-ico nh-36 nh-rail-arrow" data-rail-scroll="1" aria-label="Défiler vers la droite"><i data-lucide="chevron-right"></i></button>' +
+         '</div></div></div>';
         }
 
-        app.innerHTML =
-            '<section class="nh-fiche-real" style="--detail-backdrop:url(' + escapeHtml(backdrop) + ')">' +
-            '<header class="nh-nav-real"><div class="nh-nav-real-inner">' +
-            '<button class="nh-brand-real" id="detail-back"><img src="logo.webp" alt=""><strong>Naka</strong></button>' +
-            '<nav class="nh-nav-real-links" aria-label="Principale">' +
-            '<button class="nh-nav-real-link active" id="detail-home">Accueil</button>' +
-            '<button class="nh-nav-real-link" id="detail-catalog">Catalogue</button>' +
-            '<button class="nh-nav-real-link" id="detail-collections">Collections</button>' +
-            '<button class="nh-nav-real-link" id="detail-calendar">Calendrier</button>' +
-            '<button class="nh-nav-real-link" id="detail-search">Recherche</button>' +
-            '<button class="nh-nav-real-link" id="detail-profiles">Profils</button>' +
-            '</nav><button class="nh-account-real" id="detail-account" aria-label="Profils"><span>P</span></button>' +
-            '</div></header>' +
-            '<nav class="nh-crumbs-real"><button id="detail-crumb-home">Accueil</button><span>›</span><span>' +
-            (content.mediaType === "tv" ? "Séries" : "Films") + '</span><span>›</span><strong>' + escapeHtml(itemTitle(content)) + '</strong></nav>' +
-            '<div class="nh-fiche-bg-real"></div>' +
-            '<header class="nh-fiche-hero-real">' +
-            '<div class="nh-fiche-badges-real"><span>' + (content.mediaType === "tv" ? "Série" : "Film") + '</span>' +
-            (content.voteAverage ? '<span class="nh-fiche-vote-real">★ ' + escapeHtml(content.voteAverage) + '</span>' : "") +
-            (year ? '<span>' + escapeHtml(year) + '</span>' : "") +
-            (runtime ? '<span>· ' + escapeHtml(runtime) + '</span>' : "") +
-            (content.mediaType === "tv" && content.numberOfEpisodes
-                ? '<span>· ' + escapeHtml(content.numberOfEpisodes) + ' épisodes</span><span>· ' +
-                  escapeHtml(content.numberOfSeasons) + ' saisons</span>'
-                : "") + '</div>' +
-            '<h1>' + escapeHtml(itemTitle(content)) + '</h1>' +
-            (genres ? '<div class="nh-fiche-genres-real">' + escapeHtml(genres) + '</div>' : "") +
-            '<p class="nh-fiche-overview-real">' + escapeHtml(content.overview || "") + '</p>' +
-            '<div class="nh-fiche-actions-real">' +
-            '<button class="nh-fiche-play-real" id="detail-play"><span>▶</span><span><strong>Lecture</strong><small>' +
-            (content.mediaType === "tv" ? "Commencer au premier épisode" : escapeHtml(runtime)) + '</small></span></button>' +
-            '<button class="nh-fiche-action-real">✓ Ma liste</button>' +
-            '<button class="nh-fiche-action-real">✓ Déjà vu</button>' +
-            '<button class="nh-fiche-action-real">↓ Hors ligne</button>' +
-            '<button class="nh-fiche-action-real">↗ Partager</button>' +
-            '</div></header>' +
-            '<div class="nh-fiche-body-real">' +
-            (content.mediaType === "tv"
-                ? '<section class="nh-detail-section-real nh-tv-episodes-real" id="tv-episodes"><div class="nh-tv-sechead-real">' +
-                  '<h2>Épisodes</h2><div class="nh-tv-season-actions-real"><div id="tv-season-tabs" class="nh-tv-season-tabs-real"></div>' +
-                  '<button class="nh-tv-antispol-real" type="button" id="tv-antispol">◉ Anti-spoil</button></div></div>' +
-                  '<ol id="tv-episode-list" class="nh-tv-episode-list-real"><li class="nh-tv-loading-real">Chargement des épisodes…</li></ol></section>'
-                : "") +
-            (creditItems.length ? '<section class="nh-detail-section-real"><h2>Au générique</h2><div class="nh-cast-real">' +
-            creditItems.slice(0, 12).map(function (person) {
-                const name = person.name || person.originalName || "Interprète";
-                const role = person.character || person.job || "";
-                const image = person.profilePath || person.profile_path;
-                return '<button class="nh-cast-card-real"><span>' +
-                    (image ? '<img src="https://image.tmdb.org/t/p/w185' + escapeHtml(image) + '" alt="">' : escapeHtml((name || "?").slice(0, 1))) +
-                    '</span><strong>' + escapeHtml(name) + '</strong>' + (role ? '<small>' + escapeHtml(role) + '</small>' : "") + '</button>';
-            }).join("") + '</div></section>' : "") +
-            (similarItems.length ? '<section class="nh-detail-section-real"><h2>Dans le même esprit</h2><div class="nh-similar-real">' +
-            similarItems.slice(0, 12).map(function (item) {
-                const image = posterUrl(item);
-                return '<button class="nh-poster-card-real" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
-                    '<span class="nh-poster-real">' + (image ? '<img src="' + escapeHtml(image) + '" alt="" loading="eager">' : "") + '</span>' +
-                    '<strong>' + escapeHtml(itemTitle(item)) + '</strong><span>' + (item.mediaType === "tv" ? "Série" : "Film") + '</span></button>';
-            }).join("") + '</div></section>' : "") +
-            '<section class="nh-fiche-about-real"><h2>À propos</h2><dl>' +
-            facts.map(function (fact) { return '<div><dt>' + escapeHtml(fact[0]) + '</dt><dd>' + escapeHtml(fact[1]) + '</dd></div>'; }).join("") +
-            '<div><dt>Source</dt><dd>TMDB</dd></div></dl></section>' +
-            '</div></section>';
+ const castDoodle =
+     '<div aria-hidden="true" class="nh-doodle is-pop3"><svg class="nh-doodle-trail" viewBox="0 0 1200 64" preserveAspectRatio="none" fill="none">' +
+     '<path d="M640 44 720 14 800 32 880 8 960 38 1060 20" stroke="var(--color-border-strong)" stroke-width="1.2" stroke-dasharray="3 5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path></svg>' +
+            '<span class="nh-doodle-dot" style="left:53.3%;top:68.75%;width:5px;height:5px;margin:-2.5px;opacity:0.6"></span>' +
+     '<span class="nh-doodle-dot" style="left:60%;top:21.9%;width:6px;height:6px;margin:-3px;opacity:0.7"></span>' +
+     '<span class="nh-doodle-dot" style="left:66.7%;top:50%;width:4px;height:4px;margin:-2px;opacity:0.5"></span>' +
+            '<span class="nh-doodle-dot is-accent" style="left:73.3%;top:12.5%;width:7px;height:7px;margin:-3.5px;opacity:0.7"></span>' +
+     '<span class="nh-doodle-dot" style="left:80%;top:59.4%;width:5px;height:5px;margin:-2.5px;opacity:0.6"></span>' +
+     '<span class="nh-doodle-dot" style="left:88.3%;top:31.25%;width:6px;height:6px;margin:-3px;opacity:0.6"></span>' +
+            '<span class="nh-doodle-mark" style="opacity:0.55;transform:rotate(-14deg);left:95%;top:-30%"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M15 3a9 9 0 1 0 6 13A7.5 7.5 0 0 1 15 3z"></path></svg></span></div>';
 
-        if (content.mediaType === "tv") {
-            loadTvEpisodes(content);
-        }
+ const similarDoodle =
+     '<div aria-hidden="true" class="nh-doodle is-pop3"><svg class="nh-doodle-trail" viewBox="0 0 1200 64" preserveAspectRatio="none" fill="none">' +
+     '<path d="M260 60 C560 50 860 26 1110 8" stroke="var(--color-border-strong)" stroke-width="1.6" stroke-dasharray="1 8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>' +
+     '<path d="M420 64 C640 54 860 36 1090 16" stroke="var(--color-border-strong)" stroke-width="1.2" stroke-dasharray="1 10" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path></svg>' +
+     '<span class="nh-doodle-mark is-accent" style="opacity:0.7;transform:rotate(-20deg);left:92%;top:-22%"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"></path></svg></span></div>';
 
-        const detailProfile = NakaStorage.get("profile", null);
-        const detailAccount = document.getElementById("detail-account");
-        if (detailProfile && detailProfile.avatar && detailAccount) {
-            detailAccount.innerHTML = '<img src="' + escapeHtml(avatarUrl(detailProfile)) + '" alt="">';
-        }
-        document.getElementById("detail-back").addEventListener("click", renderDiscover);
-        document.getElementById("detail-home").addEventListener("click", renderDiscover);
-        document.getElementById("detail-catalog").addEventListener("click", renderCatalog);
-        document.getElementById("detail-collections").addEventListener("click", renderDiscover);
-        document.getElementById("detail-calendar").addEventListener("click", renderDiscover);
-        document.getElementById("detail-search").addEventListener("click", renderSearch);
-        document.getElementById("detail-profiles").addEventListener("click", loadProfiles);
-        document.getElementById("detail-account").addEventListener("click", loadProfiles);
-        document.getElementById("detail-crumb-home").addEventListener("click", renderDiscover);
-        document.getElementById("detail-play").addEventListener("click", function () {
-            if (content.mediaType === "tv") {
-                playContent(content, null, null);
-            } else {
-                playContent(content);
-            }
+        function factLinks(values) {
+     return values.map(function (value) { return '<a class="nh-fact">' + escapeHtml(value) + '</a>'; }).join(", ");
+ }
+        const facts = [];
+        if (year) facts.push({ label: "Sortie", html: escapeHtml(year), dup: true });
+        if (runtime) facts.push({ label: "Durée", html: escapeHtml(runtime), dup: true });
+        if (isTv && content.numberOfSeasons) facts.push({ label: "Saisons", html: escapeHtml(content.numberOfSeasons) });
+        if (isTv && content.numberOfEpisodes) facts.push({ label: "Épisodes", html: escapeHtml(content.numberOfEpisodes) });
+        if (content.audioLanguages && content.audioLanguages.length) facts.push({ label: "Audio", html: escapeHtml(content.audioLanguages.join(", ")) });
+        if (content.subtitleLanguages && content.subtitleLanguages.length) facts.push({ label: "Sous-titres", html: escapeHtml(content.subtitleLanguages.join(", ")) });
+        if (originalTitle && originalTitle !== title) facts.push({ label: "Titre original", html: escapeHtml(originalTitle) });
+ if (ficheList(about.basedOn).length) facts.push({ label: "Adapté de", html: factLinks(ficheList(about.basedOn)) });
+        if (ficheList(about.locations).length) facts.push({ label: "Lieu de l'action", html: factLinks(ficheList(about.locations)) });
+ const awards = ficheList(about.awards).length ? ficheList(about.awards) : ficheList(about.awardDetails);
+        if (awards.length) facts.push({ label: "Récompenses", html: factLinks(awards) });
+        facts.push({
+     label: "Source",
+            html: '<a href="https://www.themoviedb.org/' + (isTv ? "tv" : "movie") + '/' + escapeHtml(content.tmdbId || content.id) +
+         '" target="_blank" rel="noopener noreferrer" class="nh-link">TMDB</a>'
         });
-        Array.from(app.querySelectorAll(".nh-similar-real [data-content-id]")).forEach(function (card) {
-            card.addEventListener("click", function () { openContent(card.dataset.contentId); });
+
+ const fanPosters = [similarItems[0], content, similarItems[1]].map(function (item) { return item ? posterUrl(item) : ""; });
+        const fanCards = [
+     { image: fanPosters[0], style: "width:92px;left:0px;bottom:-6px;transform:rotate(-8deg);z-index:2" },
+     { image: fanPosters[1], style: "width:92px;left:41.4px;bottom:0px;transform:rotate(0deg);z-index:3" },
+     { image: fanPosters[2], style: "width:92px;left:82.8px;bottom:-6px;transform:rotate(8deg);z-index:2" }
+        ].filter(function (card) { return card.image; });
+
+        const inList = state.listIds.has(contentKey);
+        const isWatched = state.watched.has(contentKey);
+        const reaction = state.reactions[contentKey] || state.reactions[content.id] || null;
+
+ app.innerHTML =
+     '<div class="nh-fiche-screen">' + sharedNavbar("") +
+     '<main class="nh-shell-main"><div class="nh-page nh-fiche">' +
+     '<div aria-hidden="true" class="nh-fiche-bg">' + (backdrop ? '<img alt="" decoding="async" src="' + escapeHtml(backdrop) + '">' : "") + '</div>' +
+     '<nav aria-label="Fil d\'Ariane" class="nh-crumbs">' +
+     '<a href="#" data-nav-route="discover">Accueil</a>' + chevronSvg +
+     '<a href="#" data-nav-route="catalog">' + (isTv ? "Séries" : "Films") + '</a>' + chevronSvg +
+     '<span aria-current="page">' + escapeHtml(title) + '</span></nav>' +
+
+     '<header class="nh-fiche-hero">' +
+     '<div class="nh-fiche-badges">' +
+     '<span class="nh-badge nh-badge-kind">' + (isTv ? "Série" : "Film") + '</span>' +
+     (age !== null ? '<span class="nh-rating nh-age" title="' + escapeHtml(ficheAgeTitle(age, content.ageRatingCountry)) + '"><i data-lucide="shield"></i>' +
+  (age === 0 ? "TP" : age + "+") + '</span>' : "") +
+     (Number.isFinite(vote) && vote > 0 ? '<span class="nh-rating"><span class="nh-star">★</span>' + vote.toFixed(1) + '</span>' : "") +
+     (voteCount ? '<span class="nh-fiche-xtra"><span class="nh-meta-sm">' + voteCount.toLocaleString("fr-FR") + ' votes</span><span class="nh-meta-sm">·</span></span>' : "") +
+     (year ? '<span class="nh-meta-sm">' + escapeHtml(year) + '</span>' : "") +
+     (runtime ? '<span class="nh-meta-sm">·</span><span class="nh-meta-sm">' + escapeHtml(runtime) + '</span>' : "") +
+     (isTv && content.numberOfSeasons ? '<span class="nh-meta-sm">·</span><span class="nh-meta-sm">' + escapeHtml(content.numberOfSeasons) +
+  (Number(content.numberOfSeasons) > 1 ? " saisons" : " saison") + '</span>' : "") +
+     '</div>' +
+     '<h1 class="nh-fiche-title">' + escapeHtml(title) + '</h1>' +
+     (content.tagline ? '<p class="nh-fiche-tagline">« ' + escapeHtml(content.tagline.replace(/^[«"\s]+|[»"\s]+$/g, "")) + ' »</p>' : "") +
+     (genres.length ? '<div class="nh-actions nh-fiche-genres">' + genres.map(function (genre) {
+         return '<a href="#" class="nh-home-chip nh-26" data-nav-route="catalog">' + escapeHtml(genre.name || genre) + '</a>';
+     }).join("") + '</div>' : "") +
+            (content.overview ? '<p class="nh-fiche-overview">' + escapeHtml(content.overview) + '</p>' : "") +
+
+            '<div class="nh-fiche-actions">' +
+     '<button type="button" class="nh-fiche-play" id="detail-play"><span class="nh-fiche-play-ico"><i data-lucide="play"></i></span>' +
+     '<span class="nh-fiche-play-text"><span class="nh-fiche-play-title">Lecture</span><span class="nh-fiche-play-sub">' +
+     escapeHtml(isTv ? "Commencer au premier épisode" : runtime) + '</span></span></button>' +
+     '<div class="nh-fiche-acts">' +
+     '<div class="dcpl-split"><button type="button" class="nh-btn nh-44 nh-btn-card" id="detail-list" aria-pressed="' + inList + '" title="' +
+     (inList ? "Retirer de Ma liste" : "Ajouter à Ma liste") + '"><i data-lucide="' + (inList ? "check" : "plus") + '"></i>Ma liste</button></div>' +
+     '<button type="button" class="nh-btn nh-btn-card nh-48 nh-fiche-act" id="detail-watched" aria-pressed="' + isWatched + '" title="' + (isWatched ? "Retirer des titres vus" : "Marquer comme vu") + '"><i data-lucide="check"></i>Déjà vu</button>' +
+     '<div class="nh-fiche-thumbs" role="group" aria-label="Votre avis">' +
+     '<button type="button" class="nh-fiche-thumb" id="detail-like" aria-pressed="' + (reaction === "like") + '" aria-label="J\'aime"><i data-lucide="thumbs-up"></i>' +
+     (likeCount ? '<span class="nh-tnum">' + likeCount + '</span>' : "") + '</button>' +
+            '<button type="button" class="nh-fiche-thumb" id="detail-dislike" aria-pressed="' + (reaction === "dislike") + '" aria-label="Je n\'aime pas"><i data-lucide="thumbs-down"></i></button>' +
+     '</div>' +
+     '<button type="button" class="nh-btn nh-btn-card nh-48 nh-fiche-act" id="detail-trailer"><i data-lucide="clapperboard"></i>Bande annonce</button>' +
+     '</div></div></header>' +
+
+            '<div class="nh-fiche-body">' +
+     (isTv
+         ? '<section class="nh-detail-section-real nh-tv-episodes-real" id="tv-episodes"><div class="nh-tv-sechead-real">' +
+    '<h2 class="nh-h2">Épisodes</h2><div class="nh-tv-season-actions-real"><div id="tv-season-tabs" class="nh-tv-season-tabs-real"></div>' +
+    '<button class="nh-tv-antispol-real" type="button" id="tv-antispol">◉ Anti-spoil</button></div></div>' +
+    '<ol id="tv-episode-list" class="nh-tv-episode-list-real"><li class="nh-tv-loading-real">Chargement des épisodes…</li></ol></section>'
+         : "") +
+            (creditItems.length
+  ? '<section class="nh-has-doodle">' + castDoodle + railHead("cast", "Au générique") +
+    '<div class="nh-rail nh-cast is-masked nh-pop-cycle">' +
+    creditItems.slice(0, 20).map(function (person) {
+        const name = person.name || person.originalName || "Interprète";
+        const role = person.character || person.job || "";
+ const image = person.profilePath || person.profile_path;
+        return '<a class="nh-cast-card" tabindex="0"><span class="nh-cast-avatar">' +
+     (image ? '<img alt="" loading="lazy" decoding="async" src="https://image.tmdb.org/t/p/w185' + escapeHtml(image) + '">' : "") +
+            '</span><span class="nh-cast-name">' + escapeHtml(name) + '</span>' +
+     (role ? '<span class="nh-cast-role">' + escapeHtml(role) + '</span>' : "") + '</a>';
+    }).join("") + '</div></section>'
+         : "") +
+     (similarItems.length
+         ? '<section class="nh-has-doodle">' + similarDoodle + railHead("sim", "Dans le même esprit") +
+           '<div class="nh-rail is-masked">' +
+           similarItems.slice(0, 20).map(function (item) {
+ const id = String(item.id || item.tmdbId || "");
+        const image = posterUrl(item);
+        const itemInList = state.listIds.has(id);
+        return '<div class="nh-poster-wrap"><a class="nh-poster-card" href="#" data-content-id="' + escapeHtml(id) + '">' +
+     '<div class="nh-poster">' + (image ? '<img alt="" loading="lazy" decoding="async" src="' + escapeHtml(image) + '">' : "") + '</div>' +
+     '<p class="nh-title">' + escapeHtml(itemTitle(item)) + '</p>' +
+     '<p class="nh-sub"><span class="nh-kind">' + (item.mediaType === "tv" ? "Série" : "Film") + '</span></p></a>' +
+     '<div class="nh-poster-acts">' +
+     '<button type="button" class="nh-poster-act" data-list-toggle="' + escapeHtml(id) + '" aria-pressed="' + itemInList + '" aria-label="' +
+     (itemInList ? "Retirer de Ma liste" : "Ajouter à Ma liste") + '" title="' + (itemInList ? "Retirer de Ma liste" : "Ajouter à Ma liste") + '">' +
+     '<i data-lucide="' + (itemInList ? "check" : "plus") + '"></i></button>' +
+     '<button type="button" class="nh-poster-act" data-watched-toggle="' + escapeHtml(id) + '" aria-pressed="' + state.watched.has(id) + '" aria-label="' + (state.watched.has(id) ? "Retirer des titres vus" : "Marquer comme vu") + '" title="' + (state.watched.has(id) ? "Retirer des titres vus" : "Marquer comme vu") + '"><i data-lucide="eye"></i></button>' +
+     '</div></div>';
+           }).join("") + '</div></section>'
+  : "") +
+     '<section class="nh-fiche-about"><div><div class="nh-sechead"><div style="min-width:0px"><h2 id="about" class="nh-h2">À propos</h2></div></div>' +
+     '<dl class="nh-fiche-facts">' + facts.map(function (fact) {
+  return '<div' + (fact.dup ? ' class="is-dup"' : "") + '><dt>' + escapeHtml(fact.label) + '</dt><dd>' + fact.html + '</dd></div>';
+     }).join("") + '</dl></div>' +
+     '<div class="nh-fiche-about-art"><span class="naka" aria-hidden="true" style="--naka-size:112px">' +
+            '<img alt="" draggable="false" decoding="async" src="img/naka-neutre.webp" style="left:6%;top:19.14%;width:88%"></span>' +
+     (fanCards.length ? '<div aria-hidden="true" class="nh-fan" style="width:174.8px;height:146px">' + fanCards.map(function (card) {
+         return '<span class="nh-fan-card" style="' + card.style + '"><img alt="" loading="lazy" decoding="async" src="' + escapeHtml(card.image) + '"></span>';
+     }).join("") + '</div>' : "") +
+     '</div></section>' +
+     '</div></div></main>' +
+
+     '<footer class="nk-footer nh-footer"><svg aria-hidden="true" class="nh-footer-trail" viewBox="0 0 1200 16" preserveAspectRatio="none" fill="none">' +
+     '<path d="M0 9 C120 4 240 14 360 8 S600 3 720 10 S960 14 1200 7" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 7" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg>' +
+     '<div class="nh-wrap nh-footer-inner"><div class="nh-footer-sign"><span class="naka" aria-hidden="true" style="--naka-size:44px">' +
+     '<img alt="" draggable="false" decoding="async" src="img/naka-neutre.webp" style="left:6%;top:19.14%;width:88%"></span>' +
+            '<div><p class="nh-footer-voice">Fait avec amour, pour la communauté.</p></div></div>' +
+     '<div class="nh-footer-grid nh-pop-cycle">' +
+     '<nav aria-label="Naviguer" class="nh-footer-col"><p class="nh-footer-title">Naviguer</p><ul class="nh-footer-links">' +
+     '<li><a href="#" data-nav-route="catalog">Catalogue</a></li><li><a href="#" data-nav-route="collections">Collections</a></li>' +
+     '<li><a href="#" data-nav-route="calendar">Calendrier</a></li><li><a href="https://naka.cx/watchlist" target="_blank" rel="noopener noreferrer">Ma liste</a></li></ul></nav>' +
+     '<nav aria-label="Communauté" class="nh-footer-col"><p class="nh-footer-title">Communauté</p><ul class="nh-footer-links">' +
+     '<li><a href="https://naka.cx/wishboard" target="_blank" rel="noopener noreferrer">Wishboard</a></li>' +
+     '<li><a href="https://discord.gg/H8aUjPaq6E" target="_blank" rel="noopener noreferrer">Discord</a></li>' +
+     '<li><a href="https://naka.cx/patchnotes" target="_blank" rel="noopener noreferrer">Nouveautés du site</a></li></ul></nav>' +
+            '<nav aria-label="Compte" class="nh-footer-col"><p class="nh-footer-title">Compte</p><ul class="nh-footer-links">' +
+     '<li><a href="https://naka.cx/abonnement" target="_blank" rel="noopener noreferrer">Abonnement</a></li>' +
+     '<li><a href="https://naka.cx/app-tv" target="_blank" rel="noopener noreferrer">Appli TV</a></li>' +
+     '<li><a href="https://naka.cx/settings" target="_blank" rel="noopener noreferrer">Paramètres</a></li>' +
+     '<li><a href="https://naka.cx/security" target="_blank" rel="noopener noreferrer">Sécurité</a></li></ul></nav>' +
+     '</div><p class="nh-footer-copy nh-meta-sm">© 2026 Naka · Plateforme privée, accès sur invitation.</p></div></footer>' +
+            '</div>';
+
+        if (window.lucide) {
+     window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+        }
+
+        function setIcon(button, name) {
+     const old = button.querySelector("svg, i");
+     const icon = document.createElement("i");
+            icon.setAttribute("data-lucide", name);
+     if (old) old.replaceWith(icon);
+     else button.prepend(icon);
+            if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+        }
+
+        async function toggleList(id, buttons) {
+     const wasIn = state.listIds.has(id);
+     if (wasIn) state.listIds.delete(id);
+     else state.listIds.add(id);
+     function paint(isIn) {
+  buttons.forEach(function (button) {
+      button.setAttribute("aria-pressed", String(isIn));
+      button.title = isIn ? "Retirer de Ma liste" : "Ajouter à Ma liste";
+      if (button.classList.contains("nh-poster-act")) button.setAttribute("aria-label", button.title);
+      setIcon(button, isIn ? "check" : "plus");
+         });
+     }
+     paint(!wasIn);
+     try {
+         if (wasIn) await NakaApi.removeFromList(id);
+  else await NakaApi.addToList(id);
+         ficheToast(wasIn ? "Retiré de Ma liste" : "Ajouté à Ma liste");
+     } catch (error) {
+  if (error.status === 409 || (wasIn && error.status === 404)) return;
+         if (wasIn) state.listIds.add(id);
+         else state.listIds.delete(id);
+         paint(wasIn);
+  ficheToast("Action impossible. Réessayez.");
+     }
+ }
+
+ async function toggleWatched(id, button) {
+     const next = button.getAttribute("aria-pressed") !== "true";
+     button.setAttribute("aria-pressed", String(next));
+     try {
+         await NakaApi.setWatched(id, next);
+         ficheToast(next ? "Marqué comme vu" : "Retiré des titres vus");
+     } catch (_) {
+         button.setAttribute("aria-pressed", String(!next));
+         ficheToast("Action impossible. Réessayez.");
+     }
+        }
+
+        async function setReaction(type) {
+     const current = state.reactions[contentKey] || null;
+            const next = current === type ? null : type;
+     const like = document.getElementById("detail-like");
+            const dislike = document.getElementById("detail-dislike");
+     function paint(value) {
+  like.setAttribute("aria-pressed", String(value === "like"));
+  dislike.setAttribute("aria-pressed", String(value === "dislike"));
+     }
+     paint(next);
+            if (next) state.reactions[contentKey] = next;
+     else delete state.reactions[contentKey];
+     try {
+  if (next) await NakaApi.react(content.id, next);
+         else await NakaApi.unreact(content.id);
+     } catch (error) {
+  if (!next && error.status === 404) return;
+         if (current) state.reactions[contentKey] = current;
+         else delete state.reactions[contentKey];
+  paint(current);
+         ficheToast("Action impossible. Réessayez.");
+     }
+        }
+
+        bindSharedNavbar();
+        Array.from(app.querySelectorAll('a[href="#"]')).forEach(function (link) {
+     link.addEventListener("click", function (event) { event.preventDefault(); });
         });
+
+        if (isTv) loadTvEpisodes(content);
+
+ document.getElementById("detail-play").addEventListener("click", function () {
+     if (isTv) playContent(content, null, null);
+            else playContent(content);
+ });
+        const listButton = document.getElementById("detail-list");
+        listButton.addEventListener("click", function () {
+     toggleList(contentKey, [listButton].concat(Array.from(app.querySelectorAll('[data-list-toggle="' + contentKey + '"]'))));
+        });
+ document.getElementById("detail-watched").addEventListener("click", function () {
+     toggleWatched(content.id, this);
+        });
+ document.getElementById("detail-like").addEventListener("click", function () { setReaction("like"); });
+ document.getElementById("detail-dislike").addEventListener("click", function () { setReaction("dislike"); });
+        document.getElementById("detail-trailer").addEventListener("click", function () { openTrailer(content); });
+
+ Array.from(app.querySelectorAll("[data-rail-scroll]")).forEach(function (button) {
+     button.addEventListener("click", function () {
+         const rail = button.closest("section").querySelector(".nh-rail");
+  if (rail) rail.scrollBy({ left: Number(button.dataset.railScroll) * rail.clientWidth * 0.8, behavior: "smooth" });
+     });
+        });
+        Array.from(app.querySelectorAll(".nh-poster-card[data-content-id]")).forEach(function (card) {
+     card.addEventListener("click", function () { openContent(card.dataset.contentId); });
+        });
+        Array.from(app.querySelectorAll("[data-list-toggle]")).forEach(function (button) {
+     button.addEventListener("click", function () {
+  const id = button.dataset.listToggle;
+  const related = Array.from(app.querySelectorAll('[data-list-toggle="' + id + '"]'));
+         if (id === contentKey) related.push(listButton);
+  toggleList(id, related);
+     });
+        });
+        Array.from(app.querySelectorAll("[data-watched-toggle]")).forEach(function (button) {
+            button.addEventListener("click", function () { toggleWatched(button.dataset.watchedToggle, button); });
+        });
+
+        app.scrollTop = 0;
         focusIndex = 0;
-        refreshFocusables(app);
+ refreshFocusables(app);
+        const playIndex = focusables.indexOf(document.getElementById("detail-play"));
+        if (playIndex >= 0) {
+     focusIndex = playIndex;
+     focusables[playIndex].focus();
+        }
     }
 
     function openSimpleSettingsList(title, items) {
