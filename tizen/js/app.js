@@ -282,6 +282,7 @@
             '<nav class="nh-nav-real-links" aria-label="Principale">' +
             '<button class="nh-nav-real-link active" data-route="discover">Accueil</button>' +
             '<button class="nh-nav-real-link" data-route="catalog">Catalogue</button>' +
+            '<button class="nh-nav-real-link" data-route="watchlist">Ma liste</button>' +
             '<button class="nh-nav-real-link" data-route="collections">Collections</button>' +
             '<button class="nh-nav-real-link" data-route="calendar">Calendrier</button>' +
             '<button class="nh-nav-real-link" data-route="search">Recherche</button>' +
@@ -471,6 +472,7 @@
                 if (target === "profiles") loadProfiles();
                 else if (target === "search") renderSearch();
                 else if (target === "catalog") renderCatalog();
+                else if (target === "watchlist") renderWatchlist();
                 else renderDiscover();
             });
         });
@@ -1587,6 +1589,177 @@
         });
     }
 
+    async function renderWatchlist() {
+        app.classList.remove("detail-page");
+        app.classList.add("naka-scroll-page");
+        route = "watchlist";
+        app.innerHTML =
+            '<section class="naka-watchlist">' + sharedNavbar("watchlist") +
+            '<main class="nh-shell-main"><div class="nh-page nh-watchlist-page">' +
+            '<nav aria-label="Fil d’Ariane" class="nh-crumbs"><button type="button" class="nh-crumb-home" id="watchlist-home">Accueil</button><span aria-hidden="true">›</span><span aria-current="page">Ma liste</span></nav>' +
+            '<div class="nh-split nh-ml-split">' +
+            '<aside aria-label="Rayons" class="nh-ml-aside"><div><h1 class="nh-h1">Ma <span class="nh-squig">liste</span></h1><p class="nh-meta nh-watchlist-summary" id="watchlist-count">Chargement…</p></div>' +
+            '<nav aria-label="Rayons automatiques"><ul class="nh-ml-nav is-shelves"><li><button type="button" class="nh-ml-nav-btn is-on" aria-pressed="true" data-watchlist-filter="all"><i data-lucide="layout-list"></i><span>Tout</span><span class="nh-meta-sm nh-tnum" id="watchlist-total">0</span></button></li><li><button type="button" class="nh-ml-nav-btn" aria-pressed="false" data-watchlist-filter="progress"><i data-lucide="play"></i><span>En cours</span><span class="nh-meta-sm nh-tnum" id="watchlist-progress">0</span></button></li><li><button type="button" class="nh-ml-nav-btn" aria-pressed="false" data-watchlist-filter="todo"><i data-lucide="clock-3"></i><span>À voir</span><span class="nh-meta-sm nh-tnum" id="watchlist-todo">0</span></button></li><li><button type="button" class="nh-ml-nav-btn" aria-pressed="false" data-watchlist-filter="done"><i data-lucide="check"></i><span>Terminés</span><span class="nh-meta-sm nh-tnum" id="watchlist-done">0</span></button></li></ul></nav>' +
+            '<div class="nh-watchlist-playlists"><div class="nh-sechead"><h2 class="nh-eyebrow">Playlists</h2><button type="button" class="nh-ico nh-32 nh-ico-border" id="watchlist-new-playlist" aria-label="Nouvelle playlist"><i data-lucide="plus"></i></button></div><ul class="nh-ml-nav" id="watchlist-playlists-list"><li><span class="nh-meta-sm">Chargement…</span></li></ul></div>' +
+            '</aside>' +
+            '<section class="nh-watchlist-content"><div class="nh-sechead nh-watchlist-head"><div><p class="nh-eyebrow">Les collections, du premier au dernier.</p><h2 class="nh-h2" id="watchlist-heading">Tout</h2><p class="nh-watchlist-subcount" id="watchlist-subcount">Chargement…</p></div><div class="nh-watchlist-tools"><button type="button" title="Lancer un titre au hasard parmi ceux affichés" class="nh-select nh-select-trigger nh-44" id="watchlist-random"><i data-lucide="shuffle"></i><span>Au hasard</span></button><div class="nh-sort-wrap"><button type="button" class="nh-select nh-select-trigger nh-44" id="watchlist-sort" value="recent" aria-haspopup="listbox" aria-controls="watchlist-options" aria-expanded="false"><span class="nh-select-prefix">Trier</span><span class="nh-select-value">Ajout récent</span><span aria-hidden="true" class="nh-select-chevron"><i data-lucide="chevron-down"></i></span></button><div id="watchlist-options" role="listbox" aria-label="Trier par" hidden><div role="option" tabindex="-1" data-sort="recent" aria-selected="true">Ajout récent</div><div role="option" tabindex="-1" data-sort="title" aria-selected="false">Titre</div><div role="option" tabindex="-1" data-sort="year" aria-selected="false">Année</div></div></div></div></div><div id="watchlist-results" class="nh-watchlist-grid"><div class="nh-watchlist-status">Chargement de votre liste…</div></div></section>' +
+            '</div></div></main></section>';
+        bindSharedNavbar();
+        document.getElementById("watchlist-home").addEventListener("click", renderDiscover);
+        document.getElementById("watchlist-new-playlist").addEventListener("click", function () { ficheToast("La création de playlist est disponible depuis votre compte Naka"); });
+        const sortButton = document.getElementById('watchlist-sort');
+        const menu = document.getElementById('watchlist-options');
+        const options = Array.from(menu.children);
+        function closeSort(restore) {
+            menu.hidden = true;
+            sortButton.setAttribute('aria-expanded', 'false');
+            if (restore) sortButton.focus();
+        }
+        sortButton.addEventListener('click', function () {
+            if (!menu.hidden) return closeSort(true);
+            menu.hidden = false;
+            sortButton.setAttribute('aria-expanded', 'true');
+            menu.querySelector('[aria-selected="true"]').focus();
+        });
+        options.forEach(function (option) {
+            option.addEventListener('click', function () {
+                sortButton.value = option.dataset.sort;
+                sortButton.querySelector('.nh-select-value').textContent = option.textContent;
+                options.forEach(function (entry) { entry.setAttribute('aria-selected', String(entry === option)); });
+                closeSort(true);
+                renderWatchlistItems(window.__nakaWatchlistVisible || window.__nakaWatchlistItems || [], activeWatchlistFilter(), sortButton.value);
+            });
+        });
+        sortButton.parentNode.addEventListener('focusout', function (event) {
+            if (!this.contains(event.relatedTarget)) closeSort(false);
+        });
+        menu.addEventListener('keydown', function (event) {
+            const key = event.key;
+            const index = options.indexOf(event.target);
+            if (key === 'ArrowDown' || key === 'ArrowUp') options[(index + (key === 'ArrowDown' ? 1 : -1) + options.length) % options.length].focus();
+            else if (key === 'Enter' || key === 'OK' || key === ' ' || event.keyCode === 13) event.target.click();
+            else if (key === 'Escape' || key === 'Backspace' || key === 'Back' || key === 'XF86Back' || event.keyCode === 10009) closeSort(true);
+            else return;
+            event.preventDefault();
+            event.stopPropagation();
+        });
+        document.getElementById("watchlist-random").addEventListener("click", function () { const items = window.__nakaWatchlistVisible || window.__nakaWatchlistItems || []; if (items.length) playContent(items[Math.floor(Math.random() * items.length)], null, null); else ficheToast("Cette sélection est vide"); });
+        Array.from(app.querySelectorAll("[data-watchlist-filter]")).forEach(function (button) {
+            button.addEventListener("click", function () {
+                Array.from(app.querySelectorAll("[data-watchlist-filter]")).forEach(function (candidate) { const active = candidate === button; candidate.classList.toggle("is-on", active); candidate.setAttribute("aria-pressed", String(active)); });
+                document.getElementById("watchlist-heading").textContent = button.querySelector("span").textContent;
+                window.__nakaWatchlistVisible = window.__nakaWatchlistCollection || window.__nakaWatchlistItems || [];
+                renderWatchlistItems(window.__nakaWatchlistVisible, button.dataset.watchlistFilter, document.getElementById("watchlist-sort").value);
+            });
+        });
+        if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+        try {
+            const responses = await Promise.all([NakaApi.playlist(), NakaApi.history().catch(function () { return null; }), NakaApi.playlists().catch(function () { return null; })]);
+            window.__nakaWatchlistHistory = responses[1];
+            const data = responses[0];
+            const rawItems = data && Array.isArray(data.items) ? data.items.slice() : [];
+            const personalItems = rawItems.filter(function (item) {
+                return !(item.playlistId || item.playlist_id || item.playlist || item.sourcePlaylist || item.source_playlist || item.listType === "playlist");
+            });
+            personalItems.sort(function (a, b) { return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+            window.__nakaWatchlistItems = personalItems.map(function (item) { return item.content || item; }).filter(Boolean).map(function (item) { return watchlistDecorate(item, window.__nakaWatchlistHistory); });
+            window.__nakaWatchlistCollection = window.__nakaWatchlistItems.slice();
+            window.__nakaWatchlistVisible = window.__nakaWatchlistCollection.slice();
+            updateWatchlistCounts(window.__nakaWatchlistItems);
+            await renderWatchlistPlaylists(responses[2]);
+            renderWatchlistItems(window.__nakaWatchlistItems, "all", "recent");
+        } catch (error) {
+            document.getElementById("watchlist-count").textContent = "Liste indisponible";
+            document.getElementById("watchlist-results").innerHTML = '<div class="nh-watchlist-status"><h2>Impossible de charger Ma liste</h2><p>' + escapeHtml(error.message) + '</p><button type="button" class="nh-btn nh-btn-card" id="watchlist-retry">Réessayer</button></div>';
+            document.getElementById("watchlist-retry").addEventListener("click", renderWatchlist);
+        }
+        focusIndex = 0;
+        refreshFocusables(app);
+    }
+
+    function activeWatchlistFilter() { const active = app.querySelector("[data-watchlist-filter].is-on"); return active ? active.dataset.watchlistFilter : "all"; }
+
+    function playlistEntries(data) {
+        const value = data && (data.items || data.contents || data.entries || data.data) || [];
+        return Array.isArray(value) ? value.map(function (item) { return item.content || item; }).filter(function (item) { return item && (item.id || item.contentId || item.tmdbId); }) : [];
+    }
+
+    async function renderWatchlistPlaylists(data) {
+        const target = document.getElementById("watchlist-playlists-list");
+        if (!target) return;
+        const source = data && Array.isArray(data.playlists) ? data.playlists : (data && Array.isArray(data.items) ? data.items : []);
+        const playlists = source;
+        if (!playlists.length) { target.innerHTML = '<li><span class="nh-meta-sm">Aucune playlist</span></li>'; return; }
+        const hydrated = await Promise.all(playlists.map(async function (playlist) {
+            let entries = [];
+            const id = String(playlist.id || playlist.playlistId || "");
+            let page = 1;
+            let response = null;
+            if (id) {
+                try {
+                    do {
+                        response = await NakaApi.playlistById(id, page);
+                        entries = entries.concat(playlistEntries(response));
+                        const lastPage = Number(response && response.meta && response.meta.lastPage) || page;
+                        page += 1;
+                        if (page > lastPage || page > 5) break;
+                    } while (true);
+                } catch (error) { entries = []; }
+            }
+            return { playlist: playlist, entries: entries };
+        }));
+        window.__nakaPlaylists = hydrated;
+        target.innerHTML = hydrated.map(function (entry) {
+            const playlist = entry.playlist; const entries = entry.entries; const id = String(playlist.id || playlist.playlistId || ""); const title = playlist.name || playlist.title || "Playlist"; const declaredCount = Number(playlist.itemCount || playlist.itemsCount || playlist.contentCount || playlist.count || (playlist.meta && playlist.meta.total)); const count = Number.isFinite(declaredCount) && declaredCount >= entries.length ? declaredCount : entries.length; const image = entries.length ? posterUrl(entries[0]) : "";
+            return '<li><button type="button" class="nh-ml-nav-btn" data-watchlist-playlist="' + escapeHtml(id) + '"><span class="nh-ml-mosaic" aria-hidden="true">' + (image ? '<img src="' + escapeHtml(image) + '" alt="">' : '') + '</span><span>' + escapeHtml(title) + '</span><span class="nh-meta-sm nh-tnum">' + count + '</span></button></li>';
+        }).join("");
+        Array.from(target.querySelectorAll("[data-watchlist-playlist]")).forEach(function (button) {
+            button.addEventListener("click", function () {
+                const selected = (window.__nakaPlaylists || []).find(function (entry) { return String(entry.playlist.id || entry.playlist.playlistId || "") === button.dataset.watchlistPlaylist; });
+                if (!selected) return;
+                window.__nakaWatchlistCollection = selected.entries.map(function (item) { return watchlistDecorate(item, window.__nakaWatchlistHistory); });
+                window.__nakaWatchlistVisible = window.__nakaWatchlistCollection.slice();
+                document.getElementById("watchlist-heading").textContent = button.querySelector("span:nth-child(2)").textContent;
+                updateWatchlistCollectionCount(window.__nakaWatchlistCollection);
+                renderWatchlistItems(window.__nakaWatchlistCollection, "all", document.getElementById("watchlist-sort").value);
+            });
+        });
+        if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+    }
+
+    function watchlistDecorate(item, history) {
+        const copy = Object.assign({}, item); const id = String(item.id || item.contentId || item.tmdbId || ""); const entries = history && (history.items || history.data || history.history || history) || []; const list = Array.isArray(entries) ? entries : []; const found = list.find(function (entry) { const value = entry.content || entry; return String(value.id || value.contentId || entry.contentId || "") === id; }); const source = found && (found.content || found) || {};
+        copy.__watchProgress = Number(source.progress || source.progressPercent || source.percent || 0) || 0; copy.__watchCompleted = !!(source.watched || source.isWatched || source.completed || source.status === "watched"); copy.__watchInProgress = !copy.__watchCompleted && copy.__watchProgress > 0; return copy;
+    }
+
+    function updateWatchlistCounts(items) {
+        const total = items.length; const progress = items.filter(function (item) { return item.__watchInProgress; }).length; const done = items.filter(function (item) { return item.__watchCompleted; }).length; const todo = total - progress - done;
+        document.getElementById("watchlist-count").textContent = total + " titre" + (total === 1 ? "" : "s") + " sur votre liste"; document.getElementById("watchlist-subcount").textContent = total + " titre" + (total === 1 ? "" : "s") + " · " + progress + " en cours"; document.getElementById("watchlist-total").textContent = total; document.getElementById("watchlist-progress").textContent = progress; document.getElementById("watchlist-todo").textContent = todo; document.getElementById("watchlist-done").textContent = done;
+    }
+
+    function updateWatchlistCollectionCount(items) {
+        const total = items.length;
+        const progress = items.filter(function (item) { return item.__watchInProgress; }).length;
+        const label = total + " titre" + (total === 1 ? "" : "s");
+        const target = document.getElementById("watchlist-subcount");
+        if (target) target.textContent = label + " · " + progress + " en cours";
+    }
+
+    function renderWatchlistItems(items, filter, sort) {
+        const results = document.getElementById("watchlist-results"); if (!results) return;
+        let visible = (items || []).filter(function (item) { return filter === "all" || (filter === "progress" && item.__watchInProgress) || (filter === "todo" && !item.__watchInProgress && !item.__watchCompleted) || (filter === "done" && item.__watchCompleted); });
+        visible = visible.slice().sort(function (a, b) { if (sort === "title") return itemTitle(a).localeCompare(itemTitle(b), "fr"); if (sort === "year") return String(b.releaseDate || b.firstAirDate || "").localeCompare(String(a.releaseDate || a.firstAirDate || "")); return 0; });
+        if (!visible.length) { results.innerHTML = '<div class="nh-empty"><h2 class="nh-h3">Aucun titre dans cette sélection</h2><p>Ajoutez un film ou une série depuis sa fiche.</p></div>'; return; }
+        results.innerHTML = '<ol class="nh-ml-grid">' + visible.map(function (item) {
+            const id = String(item.id || item.contentId || item.tmdbId || ""); const image = posterUrl(item); const title = itemTitle(item); const year = String(item.releaseDate || item.firstAirDate || "").slice(0, 4); const kind = item.mediaType === "tv" ? "Série" : "Film"; const status = item.__watchCompleted ? "Terminé" : item.__watchInProgress ? "En cours" : "Pas commencé"; const progress = item.__watchProgress > 0 ? '<span class="nh-progress"><span style="width:' + Math.min(100, item.__watchProgress) + '%"></span></span>' : '';
+            return '<li class="nh-ml-tile"><button type="button" class="nh-ml-cover" data-watchlist-open="' + escapeHtml(id) + '" aria-label="Ouvrir ' + escapeHtml(title) + '"></button><button type="button" class="nh-poster nh-ml-poster" data-watchlist-play="' + escapeHtml(id) + '" aria-label="' + escapeHtml(item.__watchInProgress ? "Reprendre " : "Lire ") + escapeHtml(title) + '"><span class="nh-ml-poster-image">' + (image ? '<img src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '') + '</span><span class="nh-ml-play"><span><i data-lucide="play"></i></span></span>' + progress + '</button><div class="nh-ml-tile-body"><button type="button" class="nh-row-title" data-watchlist-open="' + escapeHtml(id) + '">' + escapeHtml(title) + '</button><p class="nh-row-sub"><span class="nh-kind ' + (item.mediaType === "tv" ? "is-tv" : "") + '">' + escapeHtml(kind) + '</span>' + (year ? ' · ' + escapeHtml(year) : '') + '</p><p class="nh-meta-sm nh-ml-tile-state">' + escapeHtml(status) + (item.__watchProgress > 0 ? ' · ' + Math.round(item.__watchProgress) + ' %' : '') + '</p><div class="nh-ml-tile-actions"><button type="button" class="nh-btn nh-btn-primary nh-40" data-watchlist-play="' + escapeHtml(id) + '"><i data-lucide="play"></i> ' + (item.__watchInProgress ? 'Reprendre' : 'Lire') + '</button></div></div><div class="nh-ml-acts"><button type="button" class="nh-poster-act" data-watchlist-remove="' + escapeHtml(id) + '" aria-label="Retirer de Ma liste : ' + escapeHtml(title) + '" title="Retirer de Ma liste"><i data-lucide="x"></i></button></div></li>';
+        }).join("") + '</ol>';
+        Array.from(results.querySelectorAll("[data-watchlist-open]")).forEach(function (button) { button.addEventListener("click", function () { openContent(button.dataset.watchlistOpen); }); });
+        Array.from(results.querySelectorAll("[data-watchlist-play]")).forEach(function (button) { button.addEventListener("click", function () { const item = (window.__nakaWatchlistVisible || []).find(function (entry) { return String(entry.id || entry.contentId || entry.tmdbId) === button.dataset.watchlistPlay; }); if (item) playContent(item, null, null); }); });
+        Array.from(results.querySelectorAll("[data-watchlist-remove]")).forEach(function (button) { button.addEventListener("click", async function () { button.disabled = true; try { await NakaApi.removeFromList(button.dataset.watchlistRemove); window.__nakaWatchlistItems = (window.__nakaWatchlistItems || []).filter(function (item) { return String(item.id || item.contentId || item.tmdbId) !== button.dataset.watchlistRemove; }); window.__nakaWatchlistVisible = window.__nakaWatchlistItems.slice(); updateWatchlistCounts(window.__nakaWatchlistItems); renderWatchlistItems(window.__nakaWatchlistItems, activeWatchlistFilter(), document.getElementById("watchlist-sort").value); ficheToast("Retiré de Ma liste"); } catch (error) { button.disabled = false; ficheToast("Action impossible : " + error.message); } }); });
+        if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" } });
+    }
+
     function renderCatalog() {
         app.classList.remove("detail-page");
         app.classList.add("naka-scroll-page");
@@ -1719,6 +1892,7 @@
             '<nav class="nh-nav-real-links" aria-label="Principale">' +
             '<button class="nh-nav-real-link' + (active === "discover" ? " active" : "") + '" data-nav-route="discover">Accueil</button>' +
             '<button class="nh-nav-real-link' + (active === "catalog" ? " active" : "") + '" data-nav-route="catalog">Catalogue</button>' +
+            '<button class="nh-nav-real-link' + (active === "watchlist" ? " active" : "") + '" data-nav-route="watchlist">Ma liste</button>' +
             '<button class="nh-nav-real-link' + (active === "collections" ? " active" : "") + '" data-nav-route="collections">Collections</button>' +
             '<button class="nh-nav-real-link' + (active === "calendar" ? " active" : "") + '" data-nav-route="calendar">Calendrier</button>' +
             '<button class="nh-nav-real-link' + (active === "search" ? " active" : "") + '" data-nav-route="search">Recherche</button>' +
@@ -1734,6 +1908,7 @@
                 if (target === "profiles") loadProfiles();
                 else if (target === "search") renderSearch();
                 else if (target === "catalog") renderCatalog();
+                else if (target === "watchlist") renderWatchlist();
                 else renderDiscover();
             });
         });

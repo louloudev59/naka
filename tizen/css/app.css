@@ -2097,13 +2097,20 @@ button, input {
     font-family: "Instrument Sans", Arial, sans-serif;
     font-size: 15px;
     font-weight: 500;
+    cursor: pointer;
+    transition: color .16s ease, background .16s ease, transform .16s ease;
 }
 
+.nh-nav-real-link:hover,.nh-nav-real-link:focus-visible { color: var(--naka-text); background: rgba(255,255,255,.06); outline: none; }
+.nh-nav-real-link:active { transform: scale(.96); }
 .nh-nav-real-link.active {
     color: var(--naka-accent);
     background: rgba(200, 164, 104, .14);
     font-weight: 600;
+    box-shadow: none;
 }
+.nh-nav-real-link.active::after { display: none; }
+@keyframes nhNavIndicator { from { transform: scaleX(.35); opacity: .35; } to { transform: scaleX(1); opacity: 1; } }
 
 .nh-account-real {
     width: 40px;
@@ -3957,6 +3964,8 @@ html:has(.nk-player-screen) { overflow: hidden; }
 .nh-crumbs a:hover{color:var(--color-accent)}
 .nh-crumbs [aria-current=page]{color:var(--color-text-primary)}
 .nh-crumbs svg{flex-shrink:0}
+.nh-crumb-home{border:0;background:transparent;color:var(--color-text-secondary);padding:0;font:inherit;cursor:pointer}
+.nh-crumb-home:hover{color:var(--color-accent)}
 .nh-empty{text-align:center;border-radius:var(--radius-xl);border:1px dashed var(--color-border-strong);flex-direction:column;align-items:center;padding:56px 16px;display:flex}
 .nh-empty .nh-h3{letter-spacing:-.02em;margin:16px 0 6px;font-size:22px}
 .nh-empty p{color:var(--color-text-secondary);max-width:40ch;margin:0;font-size:15px}
@@ -4110,6 +4119,19 @@ html:has(.nk-player-screen) { overflow: hidden; }
 @media (width<=767px){.nh-fiche-acts .nh-btn,.nh-fiche-acts .dcpl-split>.nh-btn,.nh-fiche-acts .nh-btn-card:not(.nh-fiche-act){gap:8px;height:44px;padding:0 12px;font-size:13px}}
 @media (width<=767px){.nh-fiche-acts .dcpl-split-toggle{width:32px;height:44px}}
 @media (width<=767px){.nh-fiche-acts .nh-fiche-thumbs{height:44px}}
+
+
+/* Ma liste — styles copiés de watchlist.html */
+.nh-ml-aside{max-width:280px;top:calc(var(--navbar-height) + 24px);flex-direction:column;flex:220px;gap:24px;display:flex;position:sticky}.nh-ml-nav{flex-direction:column;gap:2px;margin:0;padding:0;list-style:none;display:flex}.nh-ml-nav-btn{border-radius:var(--radius-md);text-align:left;cursor:pointer;width:100%;height:44px;color:var(--color-text-primary);background:0 0;border:none;align-items:center;gap:12px;padding:0 12px;font-family:inherit;font-size:15px;font-weight:600;transition:background .15s,color .15s;display:flex}.nh-ml-nav-btn:hover{background:var(--color-bg-card)}.nh-ml-nav-btn.is-on{background:var(--color-accent-soft);color:var(--color-accent)}.nh-ml-nav.is-shelves>li>.nh-ml-nav-btn>svg{color:var(--nh-pop)}.nh-ml-mosaic{border-radius:var(--radius-xs);flex-shrink:0;grid-template-columns:1fr 1fr;gap:1px;width:22px;height:22px;display:grid;overflow:hidden}.nh-ml-mosaic>span{background:var(--color-border);background-position:50%;background-size:cover}.nh-ml-mosaic>span:nth-child(2),.nh-ml-mosaic>span:nth-child(3){background-color:var(--color-border-strong)}.nh-ml-idea{border-radius:var(--radius-xl);align-items:center;gap:12px;padding:14px}.nh-ml-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;margin:0;padding:0;list-style:none;display:grid}.nh-ml-tile{border-radius:var(--radius-xl);background:var(--color-bg-card);border:1px solid var(--color-border);transition:border-color .2s,transform .2s var(--nh-ease),background .15s;grid-template-columns:84px minmax(0,1fr);gap:14px;padding:12px;display:grid;position:relative}.nh-ml-tile:hover{border-color:var(--color-border-strong);transform:translateY(-3px)}.nh-ml-cover{z-index:1;border-radius:inherit;cursor:pointer;background:0 0;border:none;padding:0;position:absolute;inset:0}.nh-ml-poster{z-index:2;width:84px;color:var(--color-text-primary);display:block;position:relative}.nh-ml-play{background:#100e0b73;justify-content:center;align-items:center;display:flex;position:absolute;inset:0}@supports (color:color-mix(in lab,red,red)){.nh-ml-play{background:color-mix(in srgb,var(--color-bg-primary) 45%,transparent)}}.nh-ml-play{opacity:0;transition:opacity .15s}.nh-ml-play>span{background:var(--color-accent);width:40px;height:40px;color:var(--color-accent-foreground);border-radius:50%;justify-content:center;align-items:center;display:flex;box-shadow:0 4px 16px #00000059}.nh-ml-poster:hover .nh-ml-play,.nh-ml-poster:focus-visible .nh-ml-play{opacity:1}@media (hover:none){.nh-ml-play{display:none}}.nh-ml-tile-body{z-index:2;pointer-events:none;flex-direction:column;gap:4px;min-width:0;display:flex;position:relative}.nh-ml-tile-body>.nh-row-title{padding-right:108px}.nh-ml-tile-state{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.nh-ml-tile-body>a,.nh-ml-tile-body .nh-ml-tile-actions{pointer-events:auto}.nh-ml-tile-actions{align-items:center;gap:6px;margin-top:auto;padding-top:8px;display:flex}.nh-ml-acts{z-index:3;gap:6px;display:flex;position:absolute;top:10px;right:10px}@media (width<=479px){.nh-ml-tile-body>.nh-row-title{padding-right:0}.nh-ml-acts{order:3;grid-column:1/-1;justify-content:flex-end;position:static}}@media (width<=899px){.nh-ml-split{display:block}.nh-ml-aside{gap:14px;max-width:none;margin-bottom:28px;position:static}.nh-ml-nav{scrollbar-width:none;margin:0 calc(-1*var(--nh-gx));padding:0 var(--nh-gx);flex-direction:row;gap:8px;overflow-x:auto}.nh-ml-nav::-webkit-scrollbar{display:none}.nh-ml-nav>li{flex-shrink:0}.nh-ml-nav-btn{border:1px solid var(--color-border);background:var(--color-bg-card);gap:8px;width:auto;height:40px;font-size:14px}.nh-ml-nav-btn.is-on{border-color:var(--color-accent)}.nh-ml-nav-btn .nh-ellipsis{max-width:160px}.nh-ml-aside .nh-sechead{padding:0!important}.nh-ml-aside .nh-ml-idea{display:none}}@media (width<=599px){.nh-ml-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px}.nh-ml-tile{background:0 0;border:0;border-radius:0;flex-direction:column;gap:6px;padding:0;display:flex}.nh-ml-tile:hover{transform:none}.nh-ml-poster{width:100%}.nh-ml-tile-body{gap:0}.nh-ml-tile-body>.nh-row-title{white-space:nowrap;text-overflow:ellipsis;padding-right:0;font-size:13px;overflow:hidden}.nh-ml-tile-body>.nh-row-sub,.nh-ml-tile-actions{display:none}.nh-ml-tile-state{font-size:12px}.nh-ml-acts{flex-direction:column;order:0;justify-content:flex-start;gap:4px;position:absolute;top:6px;right:6px}.nh-ml-acts .nh-poster-act{width:28px;height:28px}}
+.naka-watchlist .nh-shell-main{padding-top:var(--navbar-height);background:var(--color-bg-primary)}
+.naka-watchlist .nh-watchlist-page{max-width:var(--nh-max);padding:24px var(--nh-gx) var(--nh-section);font-size:16px;line-height:1.6}
+.naka-watchlist .nh-ml-mosaic>img{display:block;width:100%;height:100%;object-fit:cover}
+.naka-watchlist .nh-ml-poster{border:0;padding:0;overflow:hidden;aspect-ratio:2/3;border-radius:var(--radius-md);background:var(--nh-hatch);cursor:pointer}
+.naka-watchlist .nh-ml-poster-image{position:absolute;inset:0;display:block}
+.naka-watchlist .nh-ml-poster-image img{display:block;width:100%;height:100%;object-fit:cover}
+.naka-watchlist .nh-row-title{display:block;border:0;background:transparent;text-align:left;font:600 16px inherit;line-height:1.35;cursor:pointer}
+.naka-watchlist .nh-poster-act{position:relative;z-index:4}
+
 @media (width<=767px){.nh-fiche-acts .nh-fiche-thumb{padding:0 12px}}
 @media (width<=767px){.nh-fiche-body{gap:32px}}
 @media (width<=767px){.nh-fiche-about{background:0 0;border:0;border-radius:0;padding:0;display:block;overflow:visible}}
@@ -4181,3 +4203,64 @@ html:has(.nk-player-screen) { overflow: hidden; }
     cursor: pointer;
 }
 .nh-trailer-close:focus { outline: 2px solid var(--color-accent); }
+
+/* Ma liste — complément responsive identique à watchlist.html */
+.nh-btn.nh-44{height:44px;padding:0 16px;font-size:14px}
+.nh-select{border-radius:var(--radius-md);background:var(--color-bg-card);border:1px solid var(--color-border);color:var(--color-text-primary);appearance:none;outline:none;font-family:inherit;font-weight:600}
+.nh-select.nh-44{height:44px;padding:0 12px;font-size:15px}
+.nh-select-trigger{cursor:pointer;text-align:left;white-space:nowrap;background-image:none;justify-content:space-between;align-items:center;gap:10px;width:auto;padding-right:12px;transition:border-color .15s;display:inline-flex}
+.nh-select-trigger:hover{border-color:var(--color-border-strong)}
+.nh-select-trigger:focus-visible{border-color:var(--color-accent);outline:none}
+.nh-select-chevron{color:var(--color-text-secondary);display:inline-flex}
+.nh-select-prefix{color:var(--color-text-secondary);font-weight:500}
+.nh-select-value{text-align:left;flex:1}
+.nh-watchlist-tools{display:flex;align-items:center;flex-wrap:wrap;margin:-4px}
+.nh-watchlist-tools>*{margin:4px}
+.nh-watchlist-tools .nh-select-trigger{display:flex;align-items:center;box-sizing:border-box;height:44px;line-height:20px;gap:0;-webkit-appearance:none}
+.nh-watchlist-tools .nh-select-trigger>*+*{margin-left:10px}
+.nh-watchlist-tools svg{display:block;width:18px;height:18px}
+.nh-watchlist-tools .nh-select-trigger:focus,.nh-watchlist-tools [aria-expanded=true]{border-color:var(--color-accent);box-shadow:0 0 0 1px var(--color-accent);outline:none}
+.nh-sort-wrap{position:relative;display:flex;align-items:center}
+#watchlist-sort{min-width:210px;margin:0}
+#watchlist-sort .nh-select-chevron{transition:transform .16s}
+#watchlist-sort[aria-expanded=true] .nh-select-chevron{transform:rotate(180deg)}
+#watchlist-options{position:absolute;top:calc(100% + 8px);right:0;left:0;z-index:30;padding:5px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-bg-card,#191920);box-shadow:0 12px 32px rgba(0,0,0,.4)}
+#watchlist-options[hidden]{display:none}
+#watchlist-options [role=option]{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 12px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;color:var(--color-text-primary)}
+#watchlist-options [role=option]:hover,#watchlist-options [role=option]:focus{background:rgba(255,255,255,.09);outline:none}
+#watchlist-options [aria-selected=true]{color:var(--color-accent)}
+#watchlist-options [aria-selected=true]::after{content:'✓';font-size:17px}
+.naka-watchlist #watchlist-random{justify-content:flex-start}
+.naka-watchlist #watchlist-random svg{flex:0 0 auto}
+.naka-watchlist .nh-ml-split{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);align-items:start;gap:40px;width:100%}
+.naka-watchlist .nh-watchlist-content{min-width:0;width:100%}
+.naka-watchlist .nh-ml-tile-body>.nh-row-title{padding-right:108px}
+.naka-watchlist .nh-ml-tile-body>a,.naka-watchlist .nh-ml-tile-body .nh-ml-tile-actions{pointer-events:auto}
+.naka-watchlist .nh-ml-tile-actions{align-items:center;gap:6px;margin-top:auto;padding-top:8px;display:flex}
+.naka-watchlist .nh-ml-acts{z-index:3;gap:6px;display:flex;position:absolute;top:10px;right:10px}
+@media (width<=899px){
+  .naka-watchlist .nh-ml-split{display:block}
+  .naka-watchlist .nh-ml-aside{gap:14px;max-width:none;margin-bottom:28px;position:static}
+  .naka-watchlist .nh-ml-nav{scrollbar-width:none;margin:0 calc(-1*var(--nh-gx));padding:0 var(--nh-gx);flex-direction:row;gap:8px;overflow-x:auto}
+  .naka-watchlist .nh-ml-nav::-webkit-scrollbar{display:none}
+  .naka-watchlist .nh-ml-nav>li{flex-shrink:0}
+  .naka-watchlist .nh-ml-nav-btn{border:1px solid var(--color-border);background:var(--color-bg-card);gap:8px;width:auto;height:40px;font-size:14px}
+  .naka-watchlist .nh-ml-nav-btn.is-on{border-color:var(--color-accent)}
+  .naka-watchlist .nh-watchlist-playlists .nh-ml-nav{display:none}
+}
+@media (width<=599px){
+  .naka-watchlist .nh-ml-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px}
+  .naka-watchlist .nh-ml-tile{background:0 0;border:0;border-radius:0;flex-direction:column;gap:6px;padding:0;display:flex}
+  .naka-watchlist .nh-ml-tile:hover{transform:none}
+  .naka-watchlist .nh-ml-poster{width:100%;height:auto;aspect-ratio:2/3}
+  .naka-watchlist .nh-ml-tile-body{gap:0}
+  .naka-watchlist .nh-ml-tile-body>.nh-row-title{white-space:nowrap;text-overflow:ellipsis;padding-right:0;font-size:13px;overflow:hidden}
+  .naka-watchlist .nh-ml-tile-body>.nh-row-sub,.naka-watchlist .nh-ml-tile-actions{display:none}
+  .naka-watchlist .nh-ml-tile-state{font-size:12px}
+  .naka-watchlist .nh-ml-acts{flex-direction:column;order:0;justify-content:flex-start;gap:4px;position:absolute;top:6px;right:6px}
+  .naka-watchlist .nh-ml-acts .nh-poster-act{width:28px;height:28px}
+}
+@media (width<=479px){
+  .naka-watchlist .nh-ml-tile-body>.nh-row-title{padding-right:0}
+  .naka-watchlist .nh-ml-acts{order:3;grid-column:1/-1;justify-content:flex-end;position:static}
+}
