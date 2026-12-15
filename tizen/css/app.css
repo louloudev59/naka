@@ -4396,3 +4396,38 @@ html:has(.nk-player-screen) { overflow: hidden; }
 .nh-profile-card-add .nh-profile-avatar{background:var(--color-bg-elevated);color:var(--color-text-secondary);border:1px dashed var(--color-border-strong)}
 .nh-profiles-manage{margin-top:40px}
 @media (width<=480px){.nh-profile-card{width:132px}.nh-profile-avatar{width:84px;height:84px;font-size:32px}}
+
+/* Code PIN du profil — styles identiques à pagerip-naka-cx-div.html */
+.nh-pin-backdrop{--color-accent-foreground:#1c1404;--radius-xs:4px;--radius-md:6px;--radius-xl:8px;--color-bg-overlay:#100e0bcc;--color-success:#6fcf97;z-index:9000;background:#100e0bdb;justify-content:center;align-items:center;padding:16px;display:flex;position:fixed;inset:0;font-family:var(--font-sans);line-height:1.5;color:var(--color-text-primary)}
+.nh-pin-backdrop *,.nh-pin-backdrop *::before,.nh-pin-backdrop *::after{box-sizing:border-box;margin:0;padding:0;border:0 solid}
+.nh-pin-backdrop :is(img,svg){vertical-align:middle;display:block}
+.nh-pin-backdrop :is(button,input){font:inherit;letter-spacing:inherit;color:inherit;background-color:transparent;border-radius:0}
+.nh-pin-backdrop h2{font-size:inherit;font-weight:inherit}
+.nh-pin-backdrop .nh-modal{border-radius:var(--radius-xl);background:var(--color-bg-card);border:1px solid var(--color-border-strong);width:min(100%,560px);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);padding:24px;overflow-y:auto}
+.nh-pin-backdrop .nh-modal.nh-sm{width:min(100%,360px);padding:28px}
+.nh-pin-backdrop .nh-takeover{flex-direction:column;display:flex;position:relative}
+.nh-pin-backdrop .nh-takeover.is-center{text-align:center;align-items:center}
+.nh-pin-backdrop .nh-pinpad{width:min(100%,340px)}
+.nh-pin-backdrop .nh-pinpad.is-shake{animation:nhPinShake .4s cubic-bezier(.36,.07,.19,.97)}
+@keyframes nhPinShake{0%,to{transform:translate(0)}20%,60%{transform:translate(-8px)}40%,80%{transform:translate(8px)}}
+.nh-pin-backdrop .nh-ico{border-radius:var(--radius-md);width:44px;height:44px;color:var(--color-text-primary);cursor:pointer;background:0 0;border:1px solid #0000;flex-shrink:0;justify-content:center;align-items:center;font-family:inherit;text-decoration:none;transition:background .15s,border-color .15s,color .15s;display:inline-flex}
+.nh-pin-backdrop .nh-ico:hover{background:#ffffff14}
+.nh-pin-backdrop .nh-ico.nh-36{width:36px;height:36px}
+.nh-pin-backdrop .nh-ico-muted{color:var(--color-text-secondary)}
+.nh-pin-backdrop .nh-ico-muted:hover{color:var(--color-text-primary);background:var(--color-bg-elevated)}
+.nh-pin-backdrop .nh-takeover-close{z-index:2;border-radius:var(--radius-xs);border-color:var(--color-border-strong);background:var(--color-bg-card);color:var(--color-text-primary);position:absolute;top:12px;right:12px}
+.nh-pin-backdrop .nh-takeover-close:hover,.nh-pin-backdrop .nh-takeover-close:focus{background:var(--color-bg-hover);outline:none}
+.nh-pin-backdrop .nh-takeover-close:focus{border-color:var(--color-accent)}
+.nh-pin-backdrop .nh-avatar{background:var(--nh-pop,var(--color-pop-2));width:40px;height:40px;color:var(--color-accent-foreground);font-family:var(--font-display);border-radius:12px;flex-shrink:0;justify-content:center;align-items:center;font-size:14px;font-weight:700;display:flex;overflow:hidden}
+.nh-pin-backdrop .nh-avatar img{object-fit:cover;width:100%;height:100%;max-width:100%}
+.nh-pin-backdrop .nh-avatar.nh-72{border-radius:20px;width:72px;height:72px;font-size:28px;font-weight:800}
+.nh-pin-backdrop .nh-avatar.is-neutral{background:var(--color-bg-elevated);color:var(--color-text-primary)}
+.nh-pin-backdrop .nh-h3{font-family:var(--font-display);color:var(--color-text-primary);letter-spacing:-.01em;font-size:20px;font-weight:700;line-height:1.2;margin:0}
+.nh-pin-backdrop .nh-meta{color:var(--color-text-secondary);margin:0;font-size:14px;line-height:1.5}
+.nh-pin-backdrop .nh-meta.is-danger{color:var(--color-danger)}
+.nh-pin-backdrop .nh-pin{justify-content:center;gap:10px;margin:20px 0 12px;display:flex;position:relative}
+.nh-pin-backdrop .nh-pin-input{z-index:1;color:#0000;caret-color:#0000;opacity:0;cursor:text;background:0 0;border:none;width:100%;height:100%;margin:0;padding:0;font-size:16px;position:absolute;inset:0}
+.nh-pin-backdrop .nh-code-cell{border-radius:var(--radius-md);background:var(--color-bg-primary);border:1px solid var(--color-border);width:44px;height:52px;font-family:var(--font-display);color:var(--color-text-primary);text-align:center;outline:none;justify-content:center;align-items:center;padding:0;font-size:22px;font-weight:700;transition:border-color .15s;display:flex}
+.nh-pin-backdrop .nh-code-cell.is-filled,.nh-pin-backdrop .nh-pin-cell.is-current{border-color:var(--color-accent)}
+.nh-pin-backdrop .nh-code-cell.is-success{border-color:var(--color-success);color:var(--color-success)}
+.nh-pin-backdrop .nh-pin-cell{width:52px;height:60px}

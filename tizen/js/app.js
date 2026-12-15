@@ -262,21 +262,124 @@
     }
 
     async function selectProfile(profile) {
+        if (profile.hasPin) { openPinpad(profile); return; }
         try {
             await NakaApi.selectProfile(profile.id);
             NakaStorage.set("profile", profile);
             renderDiscover();
         } catch (error) {
-            const pin = window.prompt ? window.prompt("Code PIN du profil") : null;
-            if (!pin) return;
+            openPinpad(profile);
+        }
+    }
+
+    function openPinpad(profile) {
+        const existing = document.querySelector(".nh-pin-backdrop");
+        if (existing) existing.remove();
+        const returnFocus = document.activeElement;
+        const name = profile.name || "Profil";
+        const avatar = avatarUrl(profile);
+        const backdrop = document.createElement("div");
+        backdrop.className = "nh-backdrop is-top nh-pin-backdrop";
+        backdrop.innerHTML =
+            '<div class="nh-modal nh-sm nh-takeover is-center nh-pinpad" role="dialog" aria-modal="true" aria-labelledby="pinpad-title">' +
+            '<button type="button" class="nh-ico nh-36 nh-ico-muted nh-takeover-close" aria-label="Fermer"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>' +
+            '<span class="nh-avatar nh-72 is-neutral" aria-hidden="true">' + (avatar ? '<img alt="" src="' + escapeHtml(avatar) + '">' : escapeHtml(name.trim().charAt(0).toUpperCase() || "?")) + '</span>' +
+            '<h2 id="pinpad-title" class="nh-h3" style="margin-top:12px">' + escapeHtml(name) + '</h2>' +
+            '<p class="nh-meta" id="pinpad-meta">Entrez le code PIN du profil</p>' +
+            '<div class="nh-pin">' +
+            '<input autocomplete="off" data-1p-ignore="" data-lpignore="true" data-bwignore="" data-form-type="other" inputmode="numeric" pattern="[0-9]*" maxlength="4" aria-label="Code PIN à 4 chiffres" class="nh-pin-input" type="text" value="" name="nk-profile-pin">' +
+            '<span aria-hidden="true" class="nh-code-cell nh-pin-cell"></span><span aria-hidden="true" class="nh-code-cell nh-pin-cell"></span><span aria-hidden="true" class="nh-code-cell nh-pin-cell"></span><span aria-hidden="true" class="nh-code-cell nh-pin-cell"></span>' +
+            '</div></div>';
+        document.body.appendChild(backdrop);
+        const modal = backdrop.querySelector(".nh-pinpad");
+        const input = backdrop.querySelector(".nh-pin-input");
+        const meta = backdrop.querySelector("#pinpad-meta");
+        const cells = Array.from(backdrop.querySelectorAll(".nh-pin-cell"));
+        const closeButton = backdrop.querySelector(".nh-takeover-close");
+        const img = backdrop.querySelector(".nh-avatar img");
+        if (img) {
+            if (img.complete) img.setAttribute("data-loaded", "");
+            else img.addEventListener("load", function () { img.setAttribute("data-loaded", ""); });
+        }
+        let busy = false;
+
+        function paint() {
+            const value = input.value;
+            cells.forEach(function (cell, index) {
+                cell.textContent = index < value.length ? "•" : "";
+                cell.classList.toggle("is-filled", index < value.length);
+                cell.classList.toggle("is-current", index === value.length && document.activeElement === input);
+            });
+        }
+        function close() {
+            window.removeEventListener("keydown", onKey, true);
+            backdrop.remove();
+            if (returnFocus && returnFocus.focus) returnFocus.focus();
+        }
+        function fail(message) {
+            meta.textContent = message;
+            meta.classList.add("is-danger");
+            input.value = "";
+            paint();
+            modal.classList.remove("is-shake");
+            void modal.offsetWidth;
+            modal.classList.add("is-shake");
+            input.focus();
+        }
+        async function submit() {
+            if (busy || input.value.length !== 4) return;
+            busy = true;
             try {
-                await NakaApi.unlockProfile(profile.id, pin);
+                await NakaApi.unlockProfile(profile.id, input.value);
+                cells.forEach(function (cell) { cell.classList.add("is-success"); });
                 NakaStorage.set("profile", profile);
+                window.removeEventListener("keydown", onKey, true);
+                backdrop.remove();
                 renderDiscover();
-            } catch (unlockError) {
-                alert(unlockError.message);
+            } catch (error) {
+                busy = false;
+                fail(error && error.status >= 500 ? "Erreur : " + error.message : "Code incorrect. Réessayez.");
             }
         }
+        function onKey(event) {
+            const key = event.key;
+            const code = event.keyCode;
+            event.stopImmediatePropagation();
+            if (key === "Escape" || key === "XF86Back" || code === 10009) {
+                event.preventDefault();
+                close();
+                return;
+            }
+            if (key === "Enter" || key === "OK" || code === 13) {
+                event.preventDefault();
+                if (document.activeElement === closeButton) close(); else submit();
+                return;
+            }
+            if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
+                event.preventDefault();
+                (document.activeElement === input ? closeButton : input).focus();
+                paint();
+                return;
+            }
+            if (document.activeElement !== input && /^[0-9]$/.test(key)) input.focus();
+        }
+        input.addEventListener("input", function () {
+            input.value = input.value.replace(/\D/g, "").slice(0, 4);
+            if (meta.classList.contains("is-danger") && input.value.length) {
+                meta.textContent = "Entrez le code PIN du profil";
+                meta.classList.remove("is-danger");
+            }
+            paint();
+            if (input.value.length === 4) submit();
+        });
+        input.addEventListener("focus", paint);
+        input.addEventListener("blur", paint);
+        closeButton.addEventListener("click", close);
+        backdrop.addEventListener("click", function (event) { if (event.target === backdrop) close(); });
+        modal.addEventListener("animationend", function () { modal.classList.remove("is-shake"); });
+        window.addEventListener("keydown", onKey, true);
+        input.focus();
+        paint();
     }
 
     async function renderDiscover() {
