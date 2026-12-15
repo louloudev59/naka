@@ -244,7 +244,7 @@
                 }).join("") +
                 (profiles.length < 7 ? '<li><button type="button" class="nh-profile-card nh-profile-card-add" id="add-profile" aria-label="Ajouter un profil"><span class="nh-profile-avatar"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span><span class="nh-profile-name">Ajouter</span><span class="nh-profile-sub">' + (7 - profiles.length) + ' place' + (7 - profiles.length === 1 ? '' : 's') + ' restante' + (7 - profiles.length === 1 ? '' : 's') + '</span></button></li>' : '') +
                 '</ul>' +
-                '<button type="button" class="nh-btn nh-44 nh-profiles-manage nh-btn-secondary"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 17H5"></path><path d="M19 7h-9"></path><circle cx="17" cy="17" r="3"></circle><circle cx="7" cy="7" r="3"></circle></svg>Gérer les profils</button>' +
+                '<button type="button" class="nh-btn nh-44 nh-profiles-manage nh-btn-secondary" id="profiles-manage"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 17H5"></path><path d="M19 7h-9"></path><circle cx="17" cy="17" r="3"></circle><circle cx="7" cy="7" r="3"></circle></svg>Gérer les profils</button>' +
                 '</main>' +
                 '</div>';
             Array.from(app.querySelectorAll("[data-profile-index]")).forEach(function (button) {
@@ -254,6 +254,9 @@
                 if (img.complete) img.setAttribute("data-loaded", "");
                 else img.addEventListener("load", function () { img.setAttribute("data-loaded", ""); });
             });
+            if (window.NakaProfileEdit) {
+                window.NakaProfileEdit.setup(app, profiles, loadProfiles);
+            }
             focusIndex = 0;
             refreshFocusables(app);
         } catch (error) {

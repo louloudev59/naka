@@ -97,6 +97,7 @@
             });
         },
         me() { return request("/auth/me"); },
+        updateMe(body) { return request("/auth/me", { method: "PUT", body: body }); },
         logout() { return request("/auth/logout", { method: "DELETE" }); },
         profiles() { return request("/profiles"); },
         selectProfile(id) { return request("/profiles/" + encodeURIComponent(id) + "/select", { method: "POST" }); },
@@ -106,6 +107,25 @@
                 body: { pin: pin }
             });
         },
+        // Mêmes appels que le site : PATCH /profiles/{id}, POST /profiles/{id}/pin, DELETE /profiles/{id}
+        updateProfile(id, body) {
+     return request("/profiles/" + encodeURIComponent(id), { method: "PATCH", body: body });
+        },
+        setProfilePin(id, pin, extra) {
+            return request("/profiles/" + encodeURIComponent(id) + "/pin", {
+  method: "POST",
+  body: Object.assign({ pin: pin }, extra || {})
+     });
+        },
+        removeProfile(id, pin, password) {
+     const body = {};
+     if (pin) body.pin = pin;
+            if (password) body.password = password;
+     return request("/profiles/" + encodeURIComponent(id), Object.assign(
+  { method: "DELETE" },
+         pin || password ? { body: body } : {}
+     ));
+ },
         discover() { return request("/browse/discover"); },
         continueWatching() { return request("/history?inProgress=1&limit=20"); },
         catalog(params) {
