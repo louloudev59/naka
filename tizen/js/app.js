@@ -1722,7 +1722,7 @@
             '<li class="is-pop4"><button type="button" class="nh-ml-nav-btn" aria-pressed="false" data-watchlist-filter="todo"><i data-lucide="clock-3" width="18" height="18"></i><span style="flex:1 1 0%">À voir</span><span class="nh-meta-sm nh-tnum" id="watchlist-todo">0</span></button></li>' +
             '<li class="is-pop3"><button type="button" class="nh-ml-nav-btn" aria-pressed="false" data-watchlist-filter="done"><i data-lucide="check" width="18" height="18"></i><span style="flex:1 1 0%">Terminés</span><span class="nh-meta-sm nh-tnum" id="watchlist-done">0</span></button></li>' +
             '</ul></nav>' +
-            '<div class="nh-watchlist-playlists"><div class="nh-sechead" style="margin-bottom:8px;padding:0px 12px;align-items:center"><h2 class="nh-eyebrow">Playlists</h2><button type="button" class="nh-ico nh-32 nh-ico-border" id="watchlist-new-playlist" aria-label="Nouvelle playlist"><i data-lucide="plus" width="14" height="14" stroke-width="2.5"></i></button></div><ul class="nh-ml-nav" id="watchlist-playlists-list"><li><span class="nh-meta-sm" style="padding:0 12px">Chargement…</span></li></ul></div>' +
+            '<div class="nh-watchlist-playlists"><div class="nh-sechead" style="margin-bottom:8px;padding:0px 12px;align-items:center"><h2 class="nh-eyebrow">Playlists</h2><button type="button" class="nh-ico nh-32 nh-ico-border" id="watchlist-new-playlist" aria-label="Nouvelle playlist"><i data-lucide="plus" width="14" height="14" stroke-width="2.5"></i></button></div><ul class="nh-ml-nav" id="watchlist-playlists-list"><li><span class="nh-meta-sm" style="padding:0 12px">Chargement…</span></li></ul><div id="watchlist-new-playlist-slot"></div></div>' +
             '<button type="button" class="nh-card is-link nh-ml-idea" data-nav-route="collections"><span class="naka" aria-hidden="true" style="--naka-size:36px"><img src="img/naka-neutre.webp" alt="" draggable="false" style="left:6%;top:19.14%;width:88%"></span><span style="min-width:0px;text-align:left"><span style="display:block;font-weight:600;font-size:14px">Besoin d\'idées ?</span><span class="nh-meta-sm" style="display:block">Les collections, du premier au dernier.</span></span></button>' +
             '</aside>' +
             '<section class="nh-main nh-doodle-sec nh-watchlist-content">' +
@@ -1735,6 +1735,11 @@
             '<button type="button" title="Lancer un titre au hasard parmi ceux affichés" class="nh-btn nh-btn-card nh-44" id="watchlist-random"><i data-lucide="shuffle" width="15" height="15"></i> Au hasard</button>' +
             '<button type="button" aria-pressed="false" class="nh-btn nh-btn-toggle nh-44" id="watchlist-select"><i data-lucide="list-checks" width="15" height="15"></i> Sélectionner</button>' +
             '<div class="nh-sort-wrap"><button type="button" class="nh-select nh-select-trigger nh-44" id="watchlist-sort" value="recent" aria-label="Trier" aria-haspopup="listbox" aria-controls="watchlist-options" aria-expanded="false"><span class="nh-select-prefix">Trier</span><span class="nh-select-value">Ajout récent</span><span aria-hidden="true" class="nh-select-chevron"><i data-lucide="chevron-down" width="14" height="14"></i></span></button><div id="watchlist-options" role="listbox" aria-label="Trier par" hidden><div role="option" tabindex="-1" data-sort="recent" aria-selected="true">Ajout récent</div><div role="option" tabindex="-1" data-sort="title" aria-selected="false">Titre</div><div role="option" tabindex="-1" data-sort="year" aria-selected="false">Année</div></div></div>' +
+     '<div class="nh-pl-more-wrap" id="watchlist-playlist-more-wrap" hidden><button type="button" class="nh-ico nh-ico-border" id="watchlist-playlist-more" aria-label="Plus d\'options" aria-haspopup="menu" aria-expanded="false"><i data-lucide="ellipsis" width="16" height="16"></i></button>' +
+     '<div role="menu" aria-orientation="vertical" data-side="bottom" data-align="end" class="nh-menu" id="watchlist-playlist-menu" hidden>' +
+     '<button type="button" role="menuitem" class="nh-menu-item" data-playlist-action="rename"><i data-lucide="pencil" width="14" height="14"></i> Renommer</button>' +
+            '<button type="button" role="menuitem" class="nh-menu-item" data-playlist-action="delete"><i data-lucide="trash-2" width="14" height="14"></i> Supprimer</button>' +
+     '</div></div>' +
             '</div></div>' +
             '<div class="nh-ml-toolbar" id="watchlist-toolbar" hidden><span class="nh-ml-toolbar-count" id="watchlist-toolbar-count">0 sélectionné</span><button type="button" class="nh-btn nh-btn-card nh-40" id="watchlist-toolbar-remove"><i data-lucide="x" width="15" height="15"></i> Retirer</button><button type="button" class="nh-btn nh-btn-card nh-40" id="watchlist-toolbar-cancel">Annuler</button></div>' +
             '<div id="watchlist-results"><div class="nh-empty"><p class="nh-meta">Chargement de votre liste…</p></div></div></section>' +
@@ -1743,7 +1748,17 @@
         window.__nakaWatchlistSelecting = false;
         window.__nakaWatchlistSelected = [];
         document.getElementById("watchlist-home").addEventListener("click", renderDiscover);
-        document.getElementById("watchlist-new-playlist").addEventListener("click", function () { ficheToast("La création de playlist est disponible depuis votre compte Naka"); });
+        window.__nakaActivePlaylist = null;
+        window.__nakaBackOverride = null;
+        document.getElementById("watchlist-new-playlist").addEventListener("click", function () { toggleNewPlaylistForm(); });
+        document.getElementById("watchlist-playlist-more").addEventListener("click", function () { togglePlaylistMenu(); });
+        Array.from(app.querySelectorAll("[data-playlist-action]")).forEach(function (item) {
+     item.addEventListener("click", function () {
+         togglePlaylistMenu(false);
+  if (item.dataset.playlistAction === "rename") startPlaylistRename();
+         else openDeletePlaylist();
+     });
+ });
         Array.from(app.querySelectorAll("[data-watchlist-type]")).forEach(function (button) {
             button.addEventListener("click", function () {
                 Array.from(app.querySelectorAll("[data-watchlist-type]")).forEach(function (candidate) { const active = candidate === button; candidate.classList.toggle("is-on", active); candidate.setAttribute("aria-pressed", String(active)); });
@@ -1812,7 +1827,7 @@
         Array.from(app.querySelectorAll("[data-watchlist-filter]")).forEach(function (button) {
             button.addEventListener("click", function () {
                 setWatchlistNavActive(button);
-                document.getElementById("watchlist-heading").textContent = button.querySelector("span").textContent;
+                exitPlaylistMode(); document.getElementById("watchlist-heading").textContent = button.querySelector("span").textContent;
                 window.__nakaWatchlistCollection = (window.__nakaWatchlistItems || []).slice();
                 window.__nakaWatchlistVisible = window.__nakaWatchlistCollection.slice();
                 updateWatchlistCollectionCount(window.__nakaWatchlistCollection);
@@ -1898,6 +1913,8 @@
         if (!target) return;
         const playlists = data && Array.isArray(data.playlists) ? data.playlists : (data && Array.isArray(data.items) ? data.items : []);
         window.__nakaPlaylistCount = playlists.length;
+        if (data && Number(data.limit)) window.__nakaPlaylistLimit = Number(data.limit);
+ if (data && Number(data.itemsLimit)) window.__nakaPlaylistItemsLimit = Number(data.itemsLimit);
         updateWatchlistSummary();
         if (!playlists.length) { target.innerHTML = '<li><span class="nh-meta-sm" style="padding:0 12px">Aucune playlist</span></li>'; return; }
         const hydrated = await Promise.all(playlists.map(async function (playlist) {
@@ -1926,6 +1943,7 @@
             const title = playlist.name || playlist.title || "Playlist";
             const declaredCount = Number(playlist.itemCount || playlist.itemsCount || playlist.contentCount || playlist.count || (playlist.meta && playlist.meta.total));
             const count = Number.isFinite(declaredCount) && declaredCount >= entries.length ? declaredCount : entries.length;
+     entry.count = count;
             const mosaic = [0, 1, 2, 3].map(function (index) { const image = entries[index] ? posterUrl(entries[index]) : ""; return '<span' + (image ? ' style="background-image:url(&quot;' + escapeHtml(image) + '&quot;)"' : '') + '></span>'; }).join("");
             return '<li><button type="button" aria-pressed="false" class="nh-ml-nav-btn" data-watchlist-playlist="' + escapeHtml(id) + '">' +
                 '<span class="nh-ml-mosaic" aria-hidden="true">' + mosaic + '</span>' +
@@ -1939,12 +1957,276 @@
                 setWatchlistNavActive(button);
                 window.__nakaWatchlistCollection = selected.entries.map(function (item) { return watchlistDecorate(item, window.__nakaWatchlistHistory); });
                 window.__nakaWatchlistVisible = window.__nakaWatchlistCollection.slice();
-                document.getElementById("watchlist-heading").textContent = button.querySelector("span:nth-child(2)").textContent;
+                window.__nakaActivePlaylist = selected;
                 updateWatchlistCollectionCount(window.__nakaWatchlistCollection);
                 renderWatchlistItems(window.__nakaWatchlistCollection, "all", document.getElementById("watchlist-sort").value);
+  enterPlaylistMode(selected);
             });
         });
         refreshFocusables(app);
+    }
+
+    /* ---- Playlists : création, renommage, suppression (mêmes appels que naka.cx) ---- */
+
+    function watchlistPlaylistId(playlist) { return String(playlist && (playlist.id || playlist.playlistId) || ""); }
+
+    function watchlistIcons(root) {
+        if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons, attrs: { "stroke-width": 2, "aria-hidden": "true" }, root: root || app });
+    }
+
+    // Le bouton Retour de la télécommande ferme d'abord le formulaire / menu / modale ouvert.
+    function setWatchlistBack(element, fn) { window.__nakaBackOverride = element && fn ? { element: element, fn: fn } : null; }
+
+    function apiErrorMessage(error, fallback) {
+ return (error && error.body && (error.body.message || error.body.error)) || fallback;
+    }
+
+    // Entrée est intercepté par remote.js (preventDefault) : on valide le formulaire nous-mêmes.
+    function bindWatchlistInput(input, onSubmit, onCancel) {
+        input.addEventListener("keydown", function (event) {
+     const key = event.key;
+     if (key === "Enter" || key === "OK" || event.keyCode === 13) {
+         event.preventDefault();
+         event.stopPropagation();
+         onSubmit();
+     } else if (key === "Escape" || key === "XF86Back" || key === "Back" || event.keyCode === 10009) {
+         event.preventDefault();
+  event.stopPropagation();
+  onCancel();
+            }
+        });
+    }
+
+    const PLAYLIST_INPUT_ATTRS = 'autocomplete="off" data-1p-ignore="" data-lpignore="true" data-bwignore="" data-form-type="other" maxlength="60" aria-label="Nom de la playlist"';
+
+    async function reloadWatchlistPlaylists(selectId) {
+ const data = await NakaApi.playlists().catch(function () { return null; });
+ await renderWatchlistPlaylists(data);
+        if (!selectId) return;
+        const button = Array.from(app.querySelectorAll("[data-watchlist-playlist]")).find(function (candidate) { return candidate.dataset.watchlistPlaylist === String(selectId); });
+        if (button) { button.click(); button.focus(); }
+    }
+
+    function toggleNewPlaylistForm(force) {
+        const slot = document.getElementById("watchlist-new-playlist-slot");
+ const plus = document.getElementById("watchlist-new-playlist");
+        if (!slot) return;
+        const open = force === undefined ? !slot.firstChild : !!force;
+ if (!open) {
+            slot.innerHTML = "";
+     setWatchlistBack(null);
+     refreshFocusables(app);
+     if (plus) plus.focus();
+            return;
+        }
+        const limit = Number(window.__nakaPlaylistLimit) || 10;
+ if ((Number(window.__nakaPlaylistCount) || 0) >= limit) { ficheToast("Vous avez atteint " + limit + " playlists."); return; }
+ slot.innerHTML =
+     '<form style="display:flex;gap:6px;margin-top:8px;padding:0px 4px">' +
+     '<input ' + PLAYLIST_INPUT_ATTRS + ' placeholder="Nom de la playlist" class="nh-input nh-40" value="" style="flex:1 1 0%;min-width:0px">' +
+     '<button type="submit" class="nh-btn nh-btn-primary nh-40">OK</button></form>';
+        const form = slot.querySelector("form");
+        const input = form.querySelector("input");
+ const submitButton = form.querySelector("button");
+        let busy = false;
+        async function submit() {
+     const name = input.value.trim();
+            if (!name || busy) { if (!name) input.focus(); return; }
+            busy = true;
+     submitButton.disabled = true;
+     try {
+  const response = await NakaApi.createPlaylist(name);
+  const created = response && (response.playlist || response) || {};
+  toggleNewPlaylistForm(false);
+         ficheToast("Playlist créée : " + (created.name || name));
+         await reloadWatchlistPlaylists(watchlistPlaylistId(created));
+     } catch (error) {
+         busy = false;
+         submitButton.disabled = false;
+         ficheToast(apiErrorMessage(error, "Impossible de créer la playlist"));
+     }
+        }
+ form.addEventListener("submit", function (event) { event.preventDefault(); submit(); });
+        bindWatchlistInput(input, submit, function () { toggleNewPlaylistForm(false); });
+        setWatchlistBack(form, function () { toggleNewPlaylistForm(false); });
+        refreshFocusables(app);
+        input.focus();
+    }
+
+    function playlistName(entry) { return entry && entry.playlist && (entry.playlist.name || entry.playlist.title) || "Playlist"; }
+
+    function updatePlaylistSubline() {
+        const entry = window.__nakaActivePlaylist;
+ const target = document.getElementById("watchlist-subcount");
+        if (!entry || !target) return;
+ const count = Number(entry.count != null ? entry.count : entry.entries.length) || 0;
+        const itemsLimit = Number(window.__nakaPlaylistItemsLimit) || 50;
+        target.textContent = count + " titre" + (count > 1 ? "s" : "") + " sur " + itemsLimit + " · playlist privée · créée par vous";
+    }
+
+    function enterPlaylistMode(entry) {
+        window.__nakaActivePlaylist = entry;
+        const form = document.getElementById("watchlist-rename-form");
+        if (form) form.remove();
+        const heading = document.getElementById("watchlist-heading");
+        if (heading) {
+     heading.hidden = false;
+     heading.style.cssText = "display:flex;align-items:center;gap:8px";
+     heading.innerHTML = '<span class="nh-ellipsis">' + escapeHtml(playlistName(entry)) + '</span>' +
+  '<button type="button" aria-label="Renommer la playlist" title="Renommer" class="nh-ico nh-32 nh-ico-muted" id="watchlist-playlist-rename"><i data-lucide="pencil" width="14" height="14"></i></button>';
+     document.getElementById("watchlist-playlist-rename").addEventListener("click", startPlaylistRename);
+        }
+ const more = document.getElementById("watchlist-playlist-more-wrap");
+        if (more) more.hidden = false;
+        updatePlaylistSubline();
+        watchlistIcons(heading && heading.parentNode);
+        refreshFocusables(app);
+    }
+
+    function exitPlaylistMode() {
+        window.__nakaActivePlaylist = null;
+        togglePlaylistMenu(false, true);
+        const form = document.getElementById("watchlist-rename-form");
+        if (form) form.remove();
+ const heading = document.getElementById("watchlist-heading");
+        if (heading) { heading.hidden = false; heading.style.cssText = ""; }
+ const more = document.getElementById("watchlist-playlist-more-wrap");
+        if (more) more.hidden = true;
+    }
+
+    function togglePlaylistMenu(force, silent) {
+        const menu = document.getElementById("watchlist-playlist-menu");
+        const button = document.getElementById("watchlist-playlist-more");
+        if (!menu || !button) return;
+ const open = force === undefined ? menu.hidden : !!force;
+        if (open === !menu.hidden) return;
+ menu.hidden = !open;
+        menu.dataset.state = open ? "open" : "closed";
+        button.setAttribute("aria-expanded", String(open));
+        if (open) {
+     setWatchlistBack(menu, function () { togglePlaylistMenu(false); });
+     refreshFocusables(menu);
+     return;
+        }
+        setWatchlistBack(null);
+ if (silent) return;
+        refreshFocusables(app);
+ button.focus();
+    }
+
+    function startPlaylistRename() {
+        const entry = window.__nakaActivePlaylist;
+        const heading = document.getElementById("watchlist-heading");
+ if (!entry || !heading || document.getElementById("watchlist-rename-form")) return;
+        const current = playlistName(entry);
+        const form = document.createElement("form");
+        form.id = "watchlist-rename-form";
+        form.style.cssText = "display:flex;gap:6px;max-width:420px";
+ form.innerHTML = '<input ' + PLAYLIST_INPUT_ATTRS + ' class="nh-input nh-44">' +
+            '<button type="submit" class="nh-btn nh-btn-primary nh-44"><i data-lucide="check" width="14" height="14"></i> OK</button>';
+        const input = form.querySelector("input");
+ const submitButton = form.querySelector("button");
+        input.value = current;
+        heading.hidden = true;
+ heading.parentNode.insertBefore(form, heading);
+ watchlistIcons(form);
+        let busy = false;
+        function cancel() {
+     form.remove();
+     heading.hidden = false;
+     setWatchlistBack(null);
+     refreshFocusables(app);
+     const pencil = document.getElementById("watchlist-playlist-rename");
+     if (pencil) pencil.focus();
+        }
+        async function submit() {
+     const name = input.value.trim();
+     if (busy) return;
+     if (!name || name === current) { cancel(); return; }
+            busy = true;
+     submitButton.disabled = true;
+     const id = watchlistPlaylistId(entry.playlist);
+     try {
+         await NakaApi.renamePlaylist(id, name);
+         entry.playlist.name = name;
+  const navButton = Array.from(app.querySelectorAll("[data-watchlist-playlist]")).find(function (candidate) { return candidate.dataset.watchlistPlaylist === id; });
+  const label = navButton && navButton.querySelector(".nh-ellipsis");
+         if (label) label.textContent = name;
+         setWatchlistBack(null);
+  enterPlaylistMode(entry);
+         const pencil = document.getElementById("watchlist-playlist-rename");
+  if (pencil) pencil.focus();
+            } catch (error) {
+         busy = false;
+  submitButton.disabled = false;
+  ficheToast(apiErrorMessage(error, "Impossible de renommer la playlist"));
+            }
+        }
+ form.addEventListener("submit", function (event) { event.preventDefault(); submit(); });
+        bindWatchlistInput(input, submit, cancel);
+        setWatchlistBack(form, cancel);
+        refreshFocusables(app);
+        input.focus();
+        input.select();
+    }
+
+    function openDeletePlaylist() {
+        const entry = window.__nakaActivePlaylist;
+        if (!entry) return;
+        const name = playlistName(entry);
+        const count = Number(entry.count != null ? entry.count : entry.entries.length) || 0;
+ const description = count > 0
+     ? "Cette playlist contient " + count + " titre" + (count > 1 ? "s" : "") + ". La suppression est définitive."
+     : "Cette playlist est vide. La suppression est définitive.";
+        const backdrop = document.createElement("div");
+        backdrop.className = "nh-pe";
+        backdrop.innerHTML =
+     '<div class="nh-modal nh-md nh-takeover is-center" role="alertdialog" aria-modal="true" aria-labelledby="delete-playlist-title" aria-describedby="delete-playlist-desc">' +
+     '<div class="nh-stack nh-stack-16" style="align-items:center;width:100%"><span class="nh-tile-ico nh-tile-56 is-danger"><i data-lucide="trash-2" width="24" height="24"></i></span>' +
+     '<h2 id="delete-playlist-title" class="nh-h3">Supprimer « ' + escapeHtml(name) + ' » ?</h2>' +
+     '<p id="delete-playlist-desc" class="nh-body is-muted">' + escapeHtml(description) + '</p>' +
+     '<div class="nh-actions" style="width:100%">' +
+     '<button type="button" class="nh-btn nh-btn-secondary nh-44" style="flex:1" data-delete-cancel>Annuler</button>' +
+     '<button type="button" class="nh-btn nh-btn-danger is-solid nh-44" style="flex:1" data-delete-confirm><i data-lucide="trash-2" width="15" height="15"></i> Supprimer</button>' +
+     '</div></div></div>';
+        document.body.appendChild(backdrop);
+        watchlistIcons(backdrop);
+        const cancelButton = backdrop.querySelector("[data-delete-cancel]");
+        const confirmButton = backdrop.querySelector("[data-delete-confirm]");
+        let busy = false;
+        function close(restoreFocus) {
+     backdrop.remove();
+     setWatchlistBack(null);
+     refreshFocusables(app);
+     const more = document.getElementById("watchlist-playlist-more");
+     if (restoreFocus && more) more.focus();
+ }
+        cancelButton.addEventListener("click", function () { if (!busy) close(true); });
+        backdrop.addEventListener("click", function (event) { if (event.target === backdrop && !busy) close(true); });
+        confirmButton.addEventListener("click", async function () {
+     if (busy) return;
+     busy = true;
+     confirmButton.disabled = true;
+     cancelButton.disabled = true;
+     try {
+         await NakaApi.deletePlaylist(watchlistPlaylistId(entry.playlist));
+         close(false);
+  ficheToast("Playlist supprimée : " + name);
+  exitPlaylistMode();
+         const all = app.querySelector('[data-watchlist-filter="all"]');
+         if (all) all.click();
+  await reloadWatchlistPlaylists(null);
+         if (all) all.focus();
+            } catch (error) {
+         busy = false;
+  confirmButton.disabled = false;
+  cancelButton.disabled = false;
+  ficheToast("Impossible de supprimer la playlist");
+     }
+ });
+ setWatchlistBack(backdrop, function () { if (!busy) close(true); });
+ refreshFocusables(backdrop);
+        cancelButton.focus();
     }
 
     function watchlistDecorate(item, history) {
@@ -2240,6 +2522,9 @@
 
     NakaRemote.on(function (key) {
         if (key === "BACK") {
+     const override = window.__nakaBackOverride;
+     if (override && override.element && document.body.contains(override.element)) { override.fn(); return false; }
+     window.__nakaBackOverride = null;
             if (route === "player") {
                 renderDiscover();
                 return false;

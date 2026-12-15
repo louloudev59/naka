@@ -145,6 +145,10 @@
         playlist() { return request("/playlist", { cache: "no-store" }); },
         playlists() { return request("/playlists?covers=0", { cache: "no-store" }); },
         playlistById(id, page) { return request("/playlists/" + encodeURIComponent(id) + "?page=" + encodeURIComponent(page || 1), { cache: "no-store" }); },
+        // Mêmes appels que le site (naka.cx, index-zwaYYLpu.js → playlists.create / rename / remove)
+        createPlaylist(name) { return request("/playlists", { method: "POST", body: { name: name } }); },
+        renamePlaylist(id, name) { return request("/playlists/" + encodeURIComponent(id), { method: "PATCH", body: { name: name } }); },
+        deletePlaylist(id) { return request("/playlists/" + encodeURIComponent(id), { method: "DELETE" }); },
         addToList(id) { return request("/playlist", { method: "POST", body: { contentId: id } }); },
         removeFromList(id) { return request("/playlist/" + encodeURIComponent(id), { method: "DELETE" }); },
         setWatched(id, watched) { return request("/history/watched", { method: "PUT", body: { contentId: id, watched: !!watched } }); },
