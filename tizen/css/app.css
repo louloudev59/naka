@@ -4365,3 +4365,34 @@ html:has(.nk-player-screen) { overflow: hidden; }
   .naka-watchlist .nh-ml-tile-body>.nh-row-title{padding-right:0}
   .naka-watchlist .nh-ml-acts{order:3;grid-column:1/-1;justify-content:flex-end;position:static}
 }
+
+/* Choix du profil — styles identiques à profil.html */
+.nh-profiles{--color-violet:#a07f45;--color-accent-soft:#c8a46824;--radius-xl:8px;background:var(--color-bg-primary);min-height:100vh;min-height:100dvh;color:var(--color-text-primary);font-family:var(--font-sans);flex-direction:column;display:flex;position:relative;overflow:hidden}
+.nh-profiles:before{content:"";pointer-events:none;background:linear-gradient(#0000,#a07f4524);height:40%;position:absolute;bottom:0;left:0;right:0}
+@supports (color:color-mix(in lab,red,red)){.nh-profiles:before{background:linear-gradient(to top,color-mix(in srgb,var(--color-violet) 14%,transparent),transparent)}}
+.nh-profiles-head{padding:20px var(--nh-gx);justify-content:space-between;align-items:center;gap:16px;display:flex;position:relative}
+.nh-profiles .nh-nav-brand{font-family:var(--font-display);letter-spacing:-.01em;color:var(--color-text-primary);background:0 0;border:0;padding:0;cursor:pointer;flex-shrink:0;align-items:center;gap:10px;font-size:20px;font-weight:700;text-decoration:none;display:flex}
+.nh-profiles .naka-logo>img{opacity:1}
+.nh-profiles .nh-btn{border-radius:var(--radius-md);height:48px;color:var(--color-text-primary);white-space:nowrap;cursor:pointer;transition:background .18s var(--nh-ease),border-color .15s,color .15s;background:0 0;border:1px solid #0000;justify-content:center;align-items:center;gap:8px;padding:0 20px;font-family:inherit;font-size:15px;font-weight:600;line-height:1;text-decoration:none;display:inline-flex}
+.nh-profiles .nh-btn.nh-40{height:40px;padding:0 14px;font-size:14px}
+.nh-profiles .nh-btn.nh-44{height:44px;padding:0 16px;font-size:14px}
+.nh-profiles .nh-btn-secondary{border-color:var(--color-border-strong);color:var(--color-text-primary)}
+.nh-profiles .nh-btn-secondary:hover:not(:disabled),.nh-profiles .nh-btn-secondary:focus{background:var(--color-bg-elevated);color:var(--color-text-primary)}
+.nh-profiles-main{padding:clamp(24px,5vw,64px) var(--nh-gx);text-align:center;flex-direction:column;flex:1;justify-content:center;align-items:center;display:flex;position:relative}
+.nh-profiles .nh-h1{font-family:var(--font-display);color:var(--color-text-primary);letter-spacing:-.025em;font-size:clamp(32px,4vw,48px);font-weight:800;line-height:1.05;margin:0}
+.nh-profiles .nh-profiles-title{margin-bottom:8px;font-size:clamp(32px,4.5vw,48px)}
+.nh-profiles .nh-squig{--nh-squig:var(--color-tint);white-space:nowrap;display:inline-block;position:relative}
+.nh-profiles .nh-squig svg{width:104%;height:10px;color:var(--nh-squig);pointer-events:none;position:absolute;bottom:-4px;left:-2%;overflow:visible}
+.nh-profiles .nh-lead{color:var(--color-text-secondary);margin:0;font-size:17px;line-height:1.55}
+.nh-profiles-grid{flex-wrap:wrap;justify-content:center;gap:20px;max-width:960px;margin:0;padding:0;list-style:none;display:flex}
+.nh-profile-card{border-radius:var(--radius-xl);border:1px solid var(--color-border);background:var(--color-bg-card);width:148px;color:var(--color-text-primary);cursor:pointer;font:inherit;flex-direction:column;align-items:center;gap:12px;padding:16px 12px 14px;transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .15s,color .15s;display:flex}
+.nh-profile-card:disabled{cursor:default}
+.nh-profile-card:hover:not(:disabled),.nh-profile-card:focus{border-color:var(--nh-pop,var(--color-accent));transform:translateY(-4px);outline:none}
+.nh-profile-avatar{width:96px;height:96px;font-family:var(--font-display);background:var(--nh-pop,var(--color-accent));color:var(--color-accent-foreground);border-radius:24px;justify-content:center;align-items:center;font-size:36px;font-weight:800;display:flex;position:relative;overflow:visible}
+.nh-profile-avatar img{object-fit:cover;border-radius:24px;width:100%;height:100%;display:block}
+.nh-profile-lock{border-radius:var(--radius-xl);background:var(--color-bg-elevated);border:2px solid var(--color-bg-primary);width:26px;height:26px;color:var(--color-text-secondary);justify-content:center;align-items:center;display:flex;position:absolute;bottom:-6px;right:-6px}
+.nh-profile-name{white-space:nowrap;text-overflow:ellipsis;max-width:100%;font-size:16px;font-weight:600;line-height:1.2;display:block;overflow:hidden}
+.nh-profile-sub{color:var(--color-text-secondary);font-size:13px;line-height:1.2;display:block}
+.nh-profile-card-add .nh-profile-avatar{background:var(--color-bg-elevated);color:var(--color-text-secondary);border:1px dashed var(--color-border-strong)}
+.nh-profiles-manage{margin-top:40px}
+@media (width<=480px){.nh-profile-card{width:132px}.nh-profile-avatar{width:84px;height:84px;font-size:32px}}

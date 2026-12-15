@@ -219,31 +219,40 @@
             }
             route = "profiles";
             app.innerHTML =
-                '<section class="profile-picker">' +
-                '<header class="profile-topbar"><button class="profile-brand" data-profile-brand><img class="profile-brand-logo" src="logo.webp" alt=""><strong>Naka</strong></button>' +
-                '<button class="profile-switch-account">Changer de compte</button></header>' +
-                '<div class="profile-picker-content">' +
-                '<div class="profile-heading"><h1>Qui regarde ?</h1><p>' + profiles.length + ' profils sur 7</p></div>' +
-                '<div class="profile-grid">' +
+                '<div class="nh-profiles">' +
+                '<header class="nh-profiles-head">' +
+                '<button type="button" class="nh-nav-brand" aria-label="Naka, accueil" data-profile-brand><span class="naka naka-logo" aria-hidden="true" style="--naka-size:28px"><img alt="" draggable="false" decoding="async" src="img/naka-logo.webp" style="left:6%;top:19.14%;width:88%"></span> Naka</button>' +
+                '<button type="button" class="nh-btn nh-btn-secondary nh-40">Changer de compte</button>' +
+                '</header>' +
+                '<main class="nh-profiles-main">' +
+                '<h1 class="nh-h1 nh-profiles-title">Qui <span class="nh-squig">regarde ?<svg aria-hidden="true" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M3 10 C30 4 60 4 95 8 S150 12 197 5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"></path></svg></span></h1>' +
+                '<p class="nh-lead" style="margin-bottom:40px">' + profiles.length + ' profil' + (profiles.length === 1 ? '' : 's') + ' sur 7</p>' +
+                '<ul class="nh-profiles-grid nh-pop-cycle">' +
                 profiles.map(function (profile, index) {
                     const avatar = avatarUrl(profile);
-                    return '<button class="profile-card" data-profile-index="' + index + '">' +
-                        '<span class="profile-card-art">' +
-                        (avatar ? '<img class="profile-avatar" src="' + escapeHtml(avatar) + '" alt="">' : '<span class="profile-avatar profile-avatar-placeholder"></span>') +
-                        (profile.hasPin && !profile.isDefault ? '<span class="profile-lock" title="Protégé par un code"><span aria-hidden="true"></span></span>' : "") +
+                    const name = profile.name || "Profil";
+                    const locked = !!profile.hasPin;
+                    const lockSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
+                    return '<li><button type="button" class="nh-profile-card" data-profile-index="' + index + '" aria-label="' + escapeHtml(name) + (locked ? ', protégé par un code' : '') + '">' +
+                        '<span class="nh-profile-avatar">' +
+                        (avatar ? '<img alt="" src="' + escapeHtml(avatar) + '">' : escapeHtml(name.trim().charAt(0).toUpperCase() || "?")) +
+                        (locked ? '<span class="nh-profile-lock" title="Protégé par un code">' + lockSvg + '</span>' : '') +
                         '</span>' +
-                        '<strong class="profile-name">' + escapeHtml(profile.name || "Profil") + '</strong>' +
-                        '<span class="profile-caption">' + (profile.isDefault ? "Propriétaire" : "Protégé par un code") + '</span>' +
-                        '</button>';
+                        '<span class="nh-profile-name">' + escapeHtml(name) + '</span>' +
+                        '<span class="nh-profile-sub">' + (profile.isDefault ? 'Propriétaire' : (locked ? 'Protégé par un code' : 'Profil')) + '</span>' +
+                        '</button></li>';
                 }).join("") +
-                '<button class="profile-card profile-card-add" id="add-profile">' +
-                '<span class="profile-card-art"><span class="profile-add-icon" aria-hidden="true">+</span></span>' +
-                '<strong class="profile-name">Ajouter</strong><span class="profile-caption">1 place restante</span></button>' +
-                "</div></div>" +
-                '<button class="manage-profiles"><span aria-hidden="true">⚙</span> Gérer les profils</button>' +
-                "</section>";
-            Array.from(app.querySelectorAll(".profile-card")).forEach(function (button, index) {
-                if (profiles[index]) button.addEventListener("click", function () { selectProfile(profiles[index]); });
+                (profiles.length < 7 ? '<li><button type="button" class="nh-profile-card nh-profile-card-add" id="add-profile" aria-label="Ajouter un profil"><span class="nh-profile-avatar"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span><span class="nh-profile-name">Ajouter</span><span class="nh-profile-sub">' + (7 - profiles.length) + ' place' + (7 - profiles.length === 1 ? '' : 's') + ' restante' + (7 - profiles.length === 1 ? '' : 's') + '</span></button></li>' : '') +
+                '</ul>' +
+                '<button type="button" class="nh-btn nh-44 nh-profiles-manage nh-btn-secondary"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 17H5"></path><path d="M19 7h-9"></path><circle cx="17" cy="17" r="3"></circle><circle cx="7" cy="7" r="3"></circle></svg>Gérer les profils</button>' +
+                '</main>' +
+                '</div>';
+            Array.from(app.querySelectorAll("[data-profile-index]")).forEach(function (button) {
+                button.addEventListener("click", function () { selectProfile(profiles[Number(button.dataset.profileIndex)]); });
+            });
+            Array.from(app.querySelectorAll(".nh-profile-avatar > img")).forEach(function (img) {
+                if (img.complete) img.setAttribute("data-loaded", "");
+                else img.addEventListener("load", function () { img.setAttribute("data-loaded", ""); });
             });
             focusIndex = 0;
             refreshFocusables(app);
