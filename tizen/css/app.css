@@ -4450,3 +4450,31 @@ html:has(.nk-player-screen) { overflow: hidden; }
 .naka-watchlist .nh-menu-item:hover,.naka-watchlist .nh-menu-item:focus{background:rgba(245,241,234,.06)}
 .naka-watchlist .nh-menu-item svg{flex-shrink:0;width:14px;height:14px;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.naka-watchlist .nh-menu{animation:none}}
+
+/* ---- Catalogue : tags et filtres actifs (repris de tag.html) ---- */
+.naka-catalog{--nh-pop-1:#e1ceac;--nh-pop-2:#d4b889;--nh-pop-3:#ddc7a1;--nh-pop-4:#e5d4b8}
+.naka-catalog .nh-cat-pills{flex-wrap:wrap;gap:6px;display:flex}
+.naka-catalog .nh-pop-cycle>:nth-child(4n+1){--nh-pop:var(--nh-pop-1);--nh-pop-bg:rgba(225,206,172,.16)}
+.naka-catalog .nh-pop-cycle>:nth-child(4n+2){--nh-pop:var(--nh-pop-2);--nh-pop-bg:rgba(212,184,137,.16)}
+.naka-catalog .nh-pop-cycle>:nth-child(4n+3){--nh-pop:var(--nh-pop-3);--nh-pop-bg:rgba(221,199,161,.16)}
+.naka-catalog .nh-pop-cycle>:nth-child(4n+4){--nh-pop:var(--nh-pop-4);--nh-pop-bg:rgba(229,212,184,.16)}
+.naka-catalog .nh-btn.nh-btn-toggle.nh-cat-pill{height:32px;border-radius:var(--radius-md,6px);border:1px solid var(--color-border,#302a20);background:var(--color-bg-card,#181511);color:var(--color-text-primary,#f5f1ea);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;font-family:inherit;font-size:13px;font-weight:600;line-height:1;transition:background .18s cubic-bezier(.2,.8,.2,1),border-color .15s,color .15s}
+.naka-catalog .nh-btn.nh-btn-toggle.nh-cat-pill:hover,.naka-catalog .nh-btn.nh-btn-toggle.nh-cat-pill:focus{border-color:var(--color-accent,#c8a468)}
+.naka-catalog .nh-cat-pills.nh-pop-cycle>.nh-btn-toggle.is-on{border-color:var(--nh-pop);color:var(--nh-pop);background:var(--nh-pop-bg)}
+@supports (color:color-mix(in lab,red,red)){.naka-catalog .nh-cat-pills.nh-pop-cycle>.nh-btn-toggle.is-on{background:color-mix(in srgb,var(--nh-pop) 16%,transparent)}}
+.naka-catalog .nh-cat-pill-count{opacity:.7;font-size:12px}
+.naka-catalog .nh-tnum{font-variant-numeric:tabular-nums}
+.naka-catalog .nh-cat-group-value{text-overflow:ellipsis;white-space:nowrap;max-width:130px;color:var(--color-accent,#c8a468);font-size:12px;font-weight:600;overflow:hidden;margin-left:auto;margin-right:8px}
+.naka-catalog .nh-cat-group-value:empty{display:none}
+.naka-catalog .nh-collapse{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s cubic-bezier(.2,.8,.2,1)}
+.naka-catalog .nh-collapse.is-open{grid-template-rows:1fr}
+.naka-catalog .nh-collapse>div{min-height:0;overflow:hidden}
+.naka-catalog .nh-cat-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-bottom:16px}
+.naka-catalog .nh-chip{border-radius:var(--radius-md,6px);border:1px solid var(--color-accent,#c8a468);background:var(--color-accent-soft,#c8a46824);height:32px;color:var(--color-accent,#c8a468);cursor:pointer;align-items:center;gap:6px;padding:0 8px 0 12px;font-family:inherit;font-size:13px;font-weight:600;display:inline-flex;animation:nhFadeIn .16s ease-out both}
+.naka-catalog .nh-chip svg{display:block;flex-shrink:0}
+.naka-catalog .nh-chip:focus{outline:2px solid var(--color-accent,#c8a468);outline-offset:2px}
+.naka-catalog .nh-cat-chips .nh-btn.nh-btn-ghost.nh-32{height:32px;padding:0 10px;font-size:13px;font-weight:600;font-family:inherit;border:1px solid transparent;border-radius:var(--radius-md,6px);background:0 0;color:var(--color-text-secondary,#b3aa9c);cursor:pointer;display:inline-flex;align-items:center;line-height:1}
+.naka-catalog .nh-cat-chips .nh-btn.nh-btn-ghost.nh-32:hover,.naka-catalog .nh-cat-chips .nh-btn.nh-btn-ghost.nh-32:focus{color:var(--color-text-primary,#f5f1ea);background:var(--color-bg-elevated,#211d17)}
+@keyframes nhFadeIn{0%{opacity:0}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.naka-catalog .nh-chip,.naka-catalog .nh-collapse{animation:none;transition:none}}
+.naka-catalog .catalog-filter-group-real .catalog-filter-head-real span.nh-cat-group-value,.naka-catalog .catalog-filter-group-real.is-open .catalog-filter-head-real span.nh-cat-group-value{transform:none;transition:none}

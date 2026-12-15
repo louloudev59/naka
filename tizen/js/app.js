@@ -1541,26 +1541,167 @@
     let catalogType = "";
     let catalogMeta = null;
     let catalogView = "list";
+    let catalogMinRating = 0;
+    let catalogDecade = "";
+    let catalogRequestId = 0;
+    let catalogGenresPromise = null;
+    let catalogGenres = [];
+    const CATALOG_STALE = {};
 
-    async function loadGenres() {
+    // Portes « envies » : mêmes réglages que le site (CatalogPage → patch sur les filtres par défaut).
+    // Les genres sont retrouvés par leur nom, comme sur naka.cx.
+    const CATALOG_DOORS = {
+        frissons: { genreName: "Horreur" },
+        rire: { genreName: "Comédie" },
+        notes: { minRating: 8.5, sort: "rating" },
+        series: { type: "tv" },
+        classiques: { decade: "before1990" },
+        animation: { genreName: "Animation" }
+    };
+
+    function catalogGenreIdByName(name) {
+        const found = catalogGenres.find(function (genre) { return String(genre.name || "").toLowerCase() === name.toLowerCase(); });
+        return found ? String(found.id) : "";
+    }
+
+    function syncCatalogFilterUi() {
+ Array.from(app.querySelectorAll(".nh-cat-type")).forEach(function (button) {
+     const active = (button.dataset.type || "") === catalogType;
+     button.classList.toggle("active", active);
+     button.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        const genre = document.getElementById("catalog-genre");
+ const selected = genre && genre.value ? genre.value.split(",") : [];
+        Array.from(app.querySelectorAll("#catalog-genre-pills .nh-cat-pill")).forEach(function (button) {
+            const active = selected.indexOf(String(button.dataset.genre)) !== -1;
+     button.classList.toggle("is-on", active);
+     button.setAttribute("aria-pressed", active ? "true" : "false");
+ });
+ const genreCount = document.getElementById("catalog-genre-count");
+        if (genreCount) genreCount.textContent = selected.length ? String(selected.length) : "";
+ renderCatalogChips();
+    }
+
+    const CATALOG_CHIP_X = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>';
+
+    function catalogDecadeLabel(value) {
+ if (value === "before1990") return "Avant 1990";
+ const match = /^(\d{4})s?$/.exec(String(value));
+        return match ? "Années " + match[1] : String(value);
+    }
+
+    // Filtres actifs, dans l'ordre où ils ont été choisis (comme tag.html).
+    function catalogActiveChips() {
+        const chips = [];
+        if (catalogType) chips.push({ kind: "type", value: catalogType, label: catalogType === "tv" ? "Séries" : "Films" });
+        const genre = document.getElementById("catalog-genre");
+ (genre && genre.value ? genre.value.split(",") : []).forEach(function (id) {
+     const found = catalogGenres.find(function (entry) { return String(entry.id) === id; });
+     chips.push({ kind: "genre", value: id, label: found ? found.name : "Genre " + id });
+        });
+        if (catalogMinRating) chips.push({ kind: "rating", value: String(catalogMinRating), label: "Note " + String(catalogMinRating).replace(".", ",") + "+" });
+        if (catalogDecade) chips.push({ kind: "decade", value: catalogDecade, label: catalogDecadeLabel(catalogDecade) });
+        return chips;
+    }
+
+    function renderCatalogChips() {
+ const wrap = document.getElementById("catalog-chips-wrap");
+        const target = document.getElementById("catalog-chips");
+ if (!wrap || !target) return;
+        const chips = catalogActiveChips();
+ wrap.classList.toggle("is-open", chips.length > 0);
+ wrap.setAttribute("aria-hidden", chips.length ? "false" : "true");
+        if (!chips.length) { target.innerHTML = ""; return; }
+ target.innerHTML = chips.map(function (chip) {
+     return '<button type="button" title="Retirer ce filtre" class="nh-chip" data-chip-kind="' + chip.kind + '" data-chip-value="' + escapeHtml(chip.value) + '">' +
+  escapeHtml(chip.label) + ' ' + CATALOG_CHIP_X + '</button>';
+        }).join("") + '<button type="button" class="nh-btn nh-btn-ghost nh-32" data-chip-clear>Tout effacer</button>';
+        Array.from(target.querySelectorAll(".nh-chip")).forEach(function (button, index) {
+     button.addEventListener("click", function () { removeCatalogChip(button.dataset.chipKind, button.dataset.chipValue, index); });
+ });
+ target.querySelector("[data-chip-clear]").addEventListener("click", clearCatalogFilters);
+    }
+
+    function focusCatalogAfterChips(index) {
+        refreshFocusables(app);
+        const remaining = Array.from(app.querySelectorAll("#catalog-chips .nh-chip"));
+ const next = remaining[Math.min(index, remaining.length - 1)] || app.querySelector(".nh-cat-type.active") || app.querySelector(".nh-cat-type");
+        if (next) next.focus();
+    }
+
+    function removeCatalogChip(kind, value, index) {
+        if (kind === "type") catalogType = "";
+        else if (kind === "rating") catalogMinRating = 0;
+        else if (kind === "decade") catalogDecade = "";
+ else if (kind === "genre") {
+     const genre = document.getElementById("catalog-genre");
+     if (genre) genre.value = (genre.value ? genre.value.split(",") : []).filter(function (id) { return id !== value; }).join(",");
+        }
+ syncCatalogFilterUi();
+        loadCatalog(true);
+        focusCatalogAfterChips(index);
+    }
+
+    function clearCatalogFilters() {
+ catalogType = "";
+        catalogMinRating = 0;
+        catalogDecade = "";
+ const genre = document.getElementById("catalog-genre");
+        if (genre) genre.value = "";
+        syncCatalogFilterUi();
+ loadCatalog(true);
+ focusCatalogAfterChips(0);
+    }
+
+    async function applyCatalogDoor(key) {
+        const patch = CATALOG_DOORS[key];
+        if (!patch) return;
+        if (patch.genreName && catalogGenresPromise) await catalogGenresPromise;
+        if (!document.getElementById("catalog-results")) return;
+ // Réinitialise les filtres (comme le site), puis applique la porte.
+        catalogType = patch.type || "";
+        catalogMinRating = patch.minRating || 0;
+        catalogDecade = patch.decade || "";
+        const genre = document.getElementById("catalog-genre");
+        if (genre) genre.value = patch.genreName ? catalogGenreIdByName(patch.genreName) : "";
+        const sort = document.getElementById("catalog-sort");
+ if (sort) sort.value = patch.sort || "recent";
+        const search = document.getElementById("catalog-search");
+        if (search) search.value = "";
+        clearTimeout(window.catalogSearchTimer);
+        syncCatalogFilterUi();
+ loadCatalog(true);
+    }
+
+    function loadGenres() {
+        catalogGenresPromise = loadGenresNow();
+        return catalogGenresPromise;
+    }
+
+    async function loadGenresNow() {
         try {
             const data = await NakaApi.genres();
+     catalogGenres = Array.isArray(data && data.genres) ? data.genres : [];
             const pills = document.getElementById("catalog-genre-pills");
             if (!pills) return;
             (data.genres || []).forEach(function (genre) {
                 const button = document.createElement("button");
                 button.type = "button";
-                button.className = "nh-cat-pill";
+                button.className = "nh-btn nh-btn-toggle nh-36 nh-cat-pill";
+         button.setAttribute("aria-pressed", "false");
                 button.dataset.genre = genre.id;
-                button.innerHTML = escapeHtml(genre.name) + '<span class="nh-cat-pill-count">' + genre.count + '</span>';
+                button.innerHTML = escapeHtml(genre.name) + '<span class="nh-cat-pill-count nh-tnum">' + escapeHtml(genre.count) + '</span>';
                 pills.appendChild(button);
             });
             Array.from(pills.querySelectorAll(".nh-cat-pill")).forEach(function (button) {
                 button.addEventListener("click", function () {
-                    button.classList.toggle("active");
-                    button.setAttribute("aria-pressed", button.classList.contains("active") ? "true" : "false");
-                    const active = Array.from(pills.querySelectorAll(".active")).map(function (item) { return item.dataset.genre; });
-                    document.getElementById("catalog-genre").value = active.join(",");
+                    const genreInput = document.getElementById("catalog-genre");
+      const selected = genreInput.value ? genreInput.value.split(",") : [];
+      const id = String(button.dataset.genre);
+      const index = selected.indexOf(id);
+      if (index === -1) selected.push(id); else selected.splice(index, 1);
+      genreInput.value = selected.join(",");
+      syncCatalogFilterUi();
                     loadCatalog(true);
                 });
             });
@@ -1576,15 +1717,25 @@
             results.innerHTML = '<div class="search-empty"><h2>Chargement du catalogue…</h2></div>';
         }
 
-        const params = { page: catalogPage };
+        // Mêmes paramètres que le site (CatalogPage → We()) : type, genres, minRating, decade, sort, page, limit.
+ const params = { page: catalogPage, limit: 20 };
+        if (catalogMinRating) params.minRating = catalogMinRating;
+        if (catalogDecade) params.decade = catalogDecade;
         if (catalogType) params.type = catalogType;
         const genre = document.getElementById("catalog-genre");
         if (genre && genre.value) params.genres = genre.value;
         const sort = document.getElementById("catalog-sort");
-        if (sort && sort.value) params.sort = sort.value;
+        params.sort = sort && sort.value ? sort.value : "recent";
+        // Seule la dernière requête compte : une réponse arrivée après un autre clic est ignorée
+        // (avant, elle écrivait dans une liste déjà remplacée → insertAdjacentHTML sur null).
+        const requestId = ++catalogRequestId;
 
         try {
-            const data = await NakaApi.catalog(params);
+            const data = await NakaApi.catalog(params).catch(function (error) {
+         if (requestId !== catalogRequestId) return CATALOG_STALE;
+         throw error;
+            });
+     if (data === CATALOG_STALE || requestId !== catalogRequestId || !document.body.contains(results)) return;
             catalogMeta = data.meta || null;
             const items = Array.isArray(data) ? data : (data.data || data.items || data.results || []);
             if (reset && !items.length) {
@@ -1598,9 +1749,10 @@
                     : '<ol class="nh-cat-results"></ol>';
             }
             const count = document.getElementById("catalog-count");
-            if (count && catalogMeta) count.textContent = catalogMeta.total.toLocaleString("fr-FR");
+            if (count && catalogMeta && catalogMeta.total != null) count.textContent = Number(catalogMeta.total).toLocaleString("fr-FR");
             if (catalogView === "grid") {
-                const grid = results.querySelector(".catalog-grid");
+                let grid = results.querySelector(".catalog-grid");
+  if (!grid) { results.innerHTML = '<div class="catalog-grid"></div>'; grid = results.firstElementChild; }
                 grid.insertAdjacentHTML("beforeend", items.map(function (item) {
                     const image = posterUrl(item);
                     return '<button class="catalog-card" data-content-id="' + escapeHtml(item.id || item.tmdbId || "") + '">' +
@@ -1611,7 +1763,8 @@
                 }).join(""));
                 bindCatalogCardClicks(grid);
             } else {
-                const list = results.querySelector(".nh-cat-results");
+                let list = results.querySelector(".nh-cat-results");
+  if (!list) { results.innerHTML = '<ol class="nh-cat-results"></ol>'; list = results.firstElementChild; }
                 list.insertAdjacentHTML("beforeend", items.map(function (item) {
                     const image = posterUrl(item);
                     const year = item.releaseDate ? item.releaseDate.slice(0, 4) : "";
@@ -1649,6 +1802,7 @@
                     candidate.setAttribute("aria-pressed", candidate === button ? "true" : "false");
                 });
                 catalogType = button.dataset.type || "";
+         renderCatalogChips();
                 loadCatalog(true);
             });
         });
@@ -1662,7 +1816,9 @@
                 const results = document.getElementById("catalog-results");
                 results.innerHTML = '<div class="search-empty"><h2>Recherche…</h2></div>';
                 try {
-                    const data = await NakaApi.search(event.target.value.trim());
+                    const searchId = ++catalogRequestId;
+      const data = await NakaApi.search(event.target.value.trim());
+      if (searchId !== catalogRequestId || !document.body.contains(results)) return;
                     const items = Array.isArray(data) ? data : (data.data || data.items || data.results || []);
                     document.getElementById("catalog-count").textContent = items.length.toLocaleString("fr-FR");
                     results.innerHTML = catalogView === "grid" ? '<div class="catalog-grid"></div>' : '<ol class="nh-cat-results"></ol>';
@@ -2363,19 +2519,19 @@
             '<main class="catalog-page-real"><nav class="nh-crumbs-real"><button id="catalog-crumb-home">Accueil</button><span>›</span><strong>Catalogue</strong></nav>' +
             '<section class="catalog-doors-real"><div class="catalog-section-head-real"><div><h1>Catalogue</h1><p>13 338 titres. Partez d’une envie ou affinez avec les filtres.</p></div></div>' +
             '<div class="catalog-door-rail-real">' +
-            '<button class="catalog-door-real" data-door-type="horror"><strong>Frissons</strong><span>Horreur et thrillers</span></button>' +
-            '<button class="catalog-door-real" data-door-genre="35"><strong>Pour rire</strong><span>Comédies et séries légères</span></button>' +
-            '<button class="catalog-door-real" data-door-sort="rated"><strong>Les mieux notés</strong><span>Note 8,5 et plus</span></button>' +
-            '<button class="catalog-door-real" data-door-type="tv"><strong>Séries à suivre</strong><span>Un épisode par soir</span></button>' +
-            '<button class="catalog-door-real" data-door-period="before1990"><strong>Les classiques</strong><span>Avant 1990</span></button>' +
-            '<button class="catalog-door-real" data-door-genre="16"><strong>Animation</strong><span>Pour tous les âges</span></button>' +
+            '<button class="catalog-door-real" data-door="frissons"><strong>Frissons</strong><span>Horreur et thrillers</span></button>' +
+            '<button class="catalog-door-real" data-door="rire"><strong>Pour rire</strong><span>Comédies et séries légères</span></button>' +
+            '<button class="catalog-door-real" data-door="notes"><strong>Les mieux notés</strong><span>Note 8,5 et plus</span></button>' +
+            '<button class="catalog-door-real" data-door="series"><strong>Séries à suivre</strong><span>Un épisode par soir</span></button>' +
+            '<button class="catalog-door-real" data-door="classiques"><strong>Les classiques</strong><span>Avant 1990</span></button>' +
+            '<button class="catalog-door-real" data-door="animation"><strong>Animation</strong><span>Pour tous les âges</span></button>' +
             '</div></section>' +
             '<div class="catalog-split-real"><aside class="catalog-aside-real"><div class="catalog-aside-head-real">' +
             '<label class="catalog-search-real"><span aria-hidden="true">⌕</span><input id="catalog-search" type="search" placeholder="Titre, acteur…" aria-label="Rechercher dans le catalogue"></label>' +
             '<div class="catalog-type-real"><button class="nh-cat-type active" data-type="" aria-pressed="true">Tout</button><button class="nh-cat-type" data-type="movie" aria-pressed="false">Films</button><button class="nh-cat-type" data-type="tv" aria-pressed="false">Séries</button></div></div>' +
             '<div class="catalog-aside-body-real">' +
-            '<section class="catalog-filter-group-real is-open"><button class="catalog-filter-head-real" type="button"><strong>Genres</strong><span>⌄</span></button>' +
-            '<div id="catalog-genre-pills" class="catalog-genre-pills-real"></div></section>' +
+            '<section class="catalog-filter-group-real is-open"><button class="catalog-filter-head-real" type="button"><strong>Genres</strong><span class="nh-cat-group-value nh-tnum" id="catalog-genre-count"></span><span>⌄</span></button>' +
+            '<div id="catalog-genre-pills" class="catalog-genre-pills-real nh-cat-pills nh-pop-cycle"></div></section>' +
             '<section class="catalog-filter-group-real"><button class="catalog-filter-head-real" type="button"><strong>Sous genres</strong><span>⌄</span></button></section>' +
             '<section class="catalog-filter-group-real"><button class="catalog-filter-head-real" type="button"><strong>Diffuseur</strong><span>⌄</span></button></section>' +
             '<section class="catalog-filter-group-real"><button class="catalog-filter-head-real" type="button"><strong>Récompenses</strong><span>⌄</span></button></section>' +
@@ -2385,8 +2541,9 @@
             '</div></aside>' +
             '<section class="catalog-main-real"><div class="catalog-toolbar-real">' +
             '<p><strong id="catalog-count">13 338</strong> titres</p>' +
-            '<select id="catalog-sort" aria-label="Trier"><option value="">Trier : Ajout récent</option><option value="popular">Les plus populaires</option><option value="rated">Les mieux notés</option></select>' +
+            '<select id="catalog-sort" aria-label="Trier"><option value="recent">Trier : Ajout récent</option><option value="episodes">Trier : Dernier épisode ajouté</option><option value="rating">Trier : Mieux notés</option><option value="year">Trier : Sortie récente</option><option value="title">Trier : Titre A à Z</option></select>' +
             '<div class="catalog-view-real"><button class="active" data-catalog-view="list" aria-label="Liste" aria-pressed="true">☰</button><button data-catalog-view="grid" aria-label="Grille" aria-pressed="false">▦</button></div></div>' +
+            '<div class="nh-collapse" id="catalog-chips-wrap" aria-hidden="true"><div><div class="nh-actions nh-cat-chips" id="catalog-chips"></div></div></div>' +
             '<input id="catalog-genre" type="hidden" value="">' +
             '<div id="catalog-results" class="catalog-results"><div class="search-empty"><h2>Chargement du catalogue…</h2></div></div>' +
             '<button id="catalog-more" class="catalog-more" hidden>Afficher plus</button></section></div></main></section>';
@@ -2401,12 +2558,7 @@
         });
         Array.from(app.querySelectorAll(".catalog-door-real")).forEach(function (door) {
             door.addEventListener("click", function () {
-                if (door.dataset.doorGenre) {
-                    document.getElementById("catalog-genre").value = door.dataset.doorGenre;
-                }
-                if (door.dataset.doorType) catalogType = door.dataset.doorType;
-                if (door.dataset.doorSort) document.getElementById("catalog-sort").value = door.dataset.doorSort;
-                loadCatalog(true);
+                applyCatalogDoor(door.dataset.door);
                 document.getElementById("catalog-results").scrollIntoView({ behavior: "smooth", block: "start" });
             });
         });
